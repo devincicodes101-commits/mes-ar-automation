@@ -181,7 +181,7 @@ export default function MovementPage() {
           title={`${when(answer.from!)} compared with ${when(answer.to!)}`}
           hint={
             `SGD ${formatSgd(s.balanceDown)} came off the book and ` +
-            `SGD ${formatSgd(s.balanceUp)} went on. ${s.aged} tenants had money ` +
+            `SGD ${formatSgd(s.balanceUp)} went on. ${s.aged} clients had money ` +
             "age into an older bucket."
           }
           right={

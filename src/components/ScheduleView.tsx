@@ -465,18 +465,18 @@ function confirmTitle(item: AttentionItem): string {
 }
 
 function confirmBody(item: AttentionItem): string {
-  const real = "This sends for real, to tenants.";
+  const real = "This sends for real, to clients.";
   switch (item.kind) {
     case "fee-day":
       return (
         `This raises the S$100 late payment fee for ${formatMonth(item.date)} on every ` +
-        "tenant the rule catches, as the 16th would have, and sends any reminders due " +
-        `that day. A tenant already charged for ${formatMonth(item.date)} is not charged again. ${real}`
+        "client the rule catches, as the 16th would have, and sends any reminders due " +
+        `that day. A client already charged for ${formatMonth(item.date)} is not charged again. ${real}`
       );
     case "unfinished":
       return (
         `This sends the reminders from ${formatDate(item.date)} that did not go. ` +
-        `Tenants who already had their letter are skipped. ${real}`
+        `Clients who already had their letter are skipped. ${real}`
       );
     case "failed":
       return (
@@ -540,7 +540,7 @@ function Names({ label, names }: { label: string; names: string[] }) {
   return (
     <details className="mt-1.5 text-[11px] leading-relaxed text-ink-muted">
       <summary className="cursor-pointer text-accent-text">
-        {label} {names.length} tenants
+        {label} {names.length} clients
       </summary>
       <p className="mt-1">{names.join(", ")}</p>
     </details>

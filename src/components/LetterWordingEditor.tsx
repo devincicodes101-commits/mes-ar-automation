@@ -32,7 +32,7 @@ const PLACEHOLDERS: [string, string][] = [
 ];
 
 /* A made-up tenant for the preview, so nobody reads a real balance into it. */
-const SAMPLE = { companyName: "SAMPLE TENANT PTE. LTD.", grandTotal: 7903.84 };
+const SAMPLE = { companyName: "SAMPLE CLIENT PTE. LTD.", grandTotal: 7903.84 };
 
 export function LetterWordingEditor({ canEdit }: { canEdit: boolean }) {
   const stored = useLetterWording();
@@ -55,16 +55,16 @@ export function LetterWordingEditor({ canEdit }: { canEdit: boolean }) {
       <Card>
         <CardHeader
           title="Email wording"
-          hint="What the first reminder and the final notice say, for every tenant."
+          hint="What the first reminder and the final notice say, for every client."
         />
         <div className="space-y-3 px-4 py-3.5 text-xs leading-relaxed text-ink-secondary sm:px-5">
           <p>
-            Saving here changes the letter for <b className="text-ink">every tenant</b>. The 9am
+            Saving here changes the letter for <b className="text-ink">every client</b>. The 9am
             run sends this wording, and so does any reminder sent by hand from Reminder Emails.
           </p>
           <div>
             <p className="font-medium text-ink-secondary">
-              Type these anywhere and they are filled in for each tenant on the day it goes:
+              Type these anywhere and they are filled in for each client on the day it goes:
             </p>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
               {PLACEHOLDERS.map(([v, means]) => (
@@ -153,7 +153,7 @@ function Section({
     setBusy(true);
     const r = await save(stage, { subject, body });
     setBusy(false);
-    if (r.ok) notify(`${title} saved`, "Every tenant gets this wording from now on, including the 9am run.");
+    if (r.ok) notify(`${title} saved`, "Every client gets this wording from now on, including the 9am run.");
     else notify(`${title} not saved`, r.error);
   }
 
@@ -199,7 +199,7 @@ function Section({
 
         <details className="rounded border border-line-hair">
           <summary className="cursor-pointer px-3 py-2 text-xs text-ink-secondary">
-            Preview, as a tenant would receive it today
+            Preview, as a client would receive it today
           </summary>
           <div className="border-t border-line-hair px-3 py-2 text-xs text-ink">
             <span className="text-ink-muted">Subject: </span>

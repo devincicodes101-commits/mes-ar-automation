@@ -231,8 +231,8 @@ export function ChaseTimeline() {
               setQuery(e.target.value);
               setPage(0);
             }}
-            placeholder="Find a tenant by name or code"
-            aria-label="Find a tenant"
+            placeholder="Find a client by name or code"
+            aria-label="Find a client"
             className="w-full rounded-md border bg-surface px-3 py-1.5 text-sm text-ink placeholder:text-ink-muted sm:w-64 sm:text-xs"
           />
         }
@@ -262,13 +262,13 @@ export function ChaseTimeline() {
           </button>
         ))}
         <span className="ml-auto self-center text-[11px] text-ink-muted">
-          {owingCount} of {tenantCount} tenants owe, across {rows.filter((r) => r.bill).length} billing dates
+          {owingCount} of {tenantCount} clients owe, across {rows.filter((r) => r.bill).length} billing dates
         </span>
       </div>
 
       {filtered.length === 0 ? (
         <EmptyState
-          title="No tenants match"
+          title="No clients match"
           body="Try another search, or choose All."
         />
       ) : (
@@ -276,7 +276,7 @@ export function ChaseTimeline() {
         <table className="w-full border-collapse text-sm md:min-w-[720px]">
           <thead className="sticky top-0 z-10 bg-surface">
             <tr className="border-b border-line-grid text-left text-xs font-medium text-ink-muted">
-              <th className="px-4 py-2.5 sm:px-5 md:min-w-[13rem]">Tenant</th>
+              <th className="px-4 py-2.5 sm:px-5 md:min-w-[13rem]">Client</th>
               <th className="hidden whitespace-nowrap px-3 py-2.5 md:table-cell">Billed</th>
               <th className="hidden px-3 py-2.5 md:table-cell">First reminder</th>
               <th className="hidden px-3 py-2.5 md:table-cell">Final notice</th>

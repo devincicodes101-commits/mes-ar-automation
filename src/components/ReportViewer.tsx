@@ -68,7 +68,7 @@ export function ReportViewer({ ds, onClose }: { ds: Dataset; onClose: () => void
       XLSX.utils.json_to_sheet(
         ds.accounts.map((a) => ({
           Code: a.customerCode,
-          Tenant: a.companyName,
+          Client: a.companyName,
           Dormitory: a.propertyName,
           Status: a.status,
           ...Object.fromEntries(BUCKETS.map((b) => [b.label, a.buckets[b.key]])),
@@ -76,13 +76,13 @@ export function ReportViewer({ ds, onClose }: { ds: Dataset; onClose: () => void
           Email: a.emails.join("; "),
         })),
       ),
-      "Tenants",
+      "Clients",
     );
     XLSX.utils.book_append_sheet(
       wb,
       XLSX.utils.json_to_sheet(
         ds.invoices.map((i) => ({
-          Tenant: i.companyName,
+          Client: i.companyName,
           Document: i.documentNumber,
           Billed: i.date ?? "",
           Due: i.dueDate ?? "",
@@ -106,7 +106,7 @@ export function ReportViewer({ ds, onClose }: { ds: Dataset; onClose: () => void
           <div className="flex gap-1 rounded-lg bg-surface-alt p-1" role="tablist" aria-label="Sheet">
             {(
               [
-                ["tenants", "Tenants", ds.accounts.length],
+                ["tenants", "Clients", ds.accounts.length],
                 ["lines", "Invoice lines", ds.invoices.length],
               ] as const
             ).map(([key, label, count]) => (
@@ -134,7 +134,7 @@ export function ReportViewer({ ds, onClose }: { ds: Dataset; onClose: () => void
             onChange={(e) => {
               setQuery(e.target.value);
             }}
-            placeholder={sheet === "tenants" ? "Find a tenant or code" : "Find a tenant, document or description"}
+            placeholder={sheet === "tenants" ? "Find a client or code" : "Find a client, document or description"}
             aria-label="Search the report"
             className="w-full rounded-md border bg-surface px-3 py-1.5 text-sm text-ink placeholder:text-ink-muted lg:ml-auto lg:w-72"
           />
@@ -161,7 +161,7 @@ export function ReportViewer({ ds, onClose }: { ds: Dataset; onClose: () => void
                 <thead className="sticky top-0 z-10 bg-surface-alt">
                   <tr className="text-left text-xs text-ink-muted">
                     <Th>Code</Th>
-                    <Th>Tenant</Th>
+                    <Th>Client</Th>
                     <Th>Dormitory</Th>
                     {BUCKETS.map((b) => (
                       <Th key={b.key} right>
@@ -200,7 +200,7 @@ export function ReportViewer({ ds, onClose }: { ds: Dataset; onClose: () => void
               <table className="w-full min-w-[1100px] border-collapse text-[13px]">
                 <thead className="sticky top-0 z-10 bg-surface-alt">
                   <tr className="text-left text-xs text-ink-muted">
-                    <Th>Tenant</Th>
+                    <Th>Client</Th>
                     <Th>Document</Th>
                     <Th>Billed</Th>
                     <Th>Due</Th>

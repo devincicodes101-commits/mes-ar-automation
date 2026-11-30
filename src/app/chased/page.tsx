@@ -101,7 +101,7 @@ export default function ChasedPage() {
         </p>
         <p className="mt-2 max-w-prose text-xs leading-relaxed text-ink-muted">
           Read the run, not the count. MES&rsquo;s own note puts it this way: a
-          tenant who pays late every month is a different conversation from one
+          client who pays late every month is a different conversation from one
           who forgot once. Nobody needs closing by hand: a client drops
           off this list the moment a report shows they have paid.
         </p>

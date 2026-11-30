@@ -256,7 +256,7 @@ export async function recordUploadEntry(
     actor_name: u.actorName,
     action: "report.upload",
     subject:
-      `${u.fileName ?? "a report"} · report of ${u.reportDate ?? "no date"} · ${u.tenants} tenants` +
+      `${u.fileName ?? "a report"} · report of ${u.reportDate ?? "no date"} · ${u.tenants} clients` +
       (u.contacts !== null ? ` · with a contact list of ${u.contacts}` : ""),
     meta: { uploadId: u.uploadId, reportDate: u.reportDate, tenants: u.tenants, lines: u.lines },
   });

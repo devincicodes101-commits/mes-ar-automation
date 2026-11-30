@@ -144,7 +144,7 @@ export function historyFor(
 
 /** A one-line summary of the chase so far, for the top of the page. */
 export function summariseHistory(events: readonly HistoryEvent[]): string {
-  if (events.length === 0) return "Nothing has been done about this tenant yet.";
+  if (events.length === 0) return "Nothing has been done about this client yet.";
 
   const n = (k: HistoryKind) => events.filter((e) => e.kind === k).length;
   const bits: string[] = [];

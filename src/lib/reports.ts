@@ -163,7 +163,7 @@ export const REVENUE_TABS: RevenueTabSpec[] = [
       "Deposit lines that are still open in the AR ledger: unpaid deposit " +
       "invoices, and offsets where a deposit has been applied against arrears. " +
       "Raman named these as the source for the Security Deposit column on 14 " +
-      "September, so the manager reports total them per tenant. A tenant " +
+      "September, so the manager reports total them per client. A client " +
       "whose lines net to nothing or less has had their deposit spent " +
       "against arrears and is reported as having none held.",
   },
@@ -195,7 +195,7 @@ export const REVENUE_TABS: RevenueTabSpec[] = [
     shorthand: "LP",
     revenueType: "Late Payment Fee",
     note:
-      "The $100 admin fee already raised, one line per month per tenant. " +
+      "The $100 admin fee already raised, one line per month per client. " +
       "This is the history. Who is due to be charged next is the Late " +
       "Payment listing, which is a different report.",
   },
@@ -385,7 +385,7 @@ export const MANAGER_COLUMNS: ReportColumn[] = [
     kind: "money",
     unavailable:
       "Totalled from the Security Deposit lines in the AR report, which is " +
-      "the source Raman named on 14 September. Blank where a tenant has no " +
+      "the source Raman named on 14 September. Blank where a client has no " +
       "deposit line, or where their deposit has already been offset against " +
       "arrears and so is no longer held.",
   },
@@ -409,9 +409,9 @@ export const MANAGER_COLUMNS: ReportColumn[] = [
     // file MES have sent. The moment that arrives this column computes.
     unavailable:
       "Grand Total minus Security Deposit, which MES confirmed on 14 " +
-      "September. Shown for every tenant whose AR report carries a deposit " +
-      "line, and blank for the rest, because a tenant with no deposit on " +
-      "file is a different claim from a tenant who lodged nothing.",
+      "September. Shown for every client whose AR report carries a deposit " +
+      "line, and blank for the rest, because a client with no deposit on " +
+      "file is a different claim from a client who lodged nothing.",
   },
   { key: "rep", label: "Sales Rep", kind: "text" },
 ];
@@ -748,7 +748,7 @@ export function buildLateFeeListing(
   giroExcluded.sort((x, y) => y.overdue - x.overdue);
 
   const notes = [
-    `The fee is $${fee} before GST, charged once per tenant per cycle, on ` +
+    `The fee is $${fee} before GST, charged once per client per cycle, on ` +
       `anything more than ${minimumAgeDays} calendar days past its ${from === "due" ? "due" : "billing"} date. ` +
       "MES's own reminder letter states the rule.",
   ];
@@ -762,7 +762,7 @@ export function buildLateFeeListing(
   }
   if (giroExcluded.length > 0) {
     notes.push(
-      `${giroExcluded.length} tenant${giroExcluded.length === 1 ? " is" : "s are"} ` +
+      `${giroExcluded.length} client${giroExcluded.length === 1 ? " is" : "s are"} ` +
         "on GIRO and excluded, per the standing instruction to the AR team. " +
         "They are listed separately rather than dropped, so the exclusion can " +
         "be checked.",

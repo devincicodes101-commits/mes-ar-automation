@@ -98,7 +98,7 @@ export async function visibleTenantIds(
     if (error) {
       return {
         ok: false,
-        error: `Could not work out which tenants this login may see: ${error.message}`,
+        error: `Could not work out which clients this login may see: ${error.message}`,
       };
     }
     for (const r of data ?? []) ids.add(r.id);
@@ -172,7 +172,7 @@ export async function ownsTenant(
   tenantId: string,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   if (!isNarrowed(caller)) return { ok: true };
-  if (!tenantId) return { ok: false, error: "No tenant was named." };
+  if (!tenantId) return { ok: false, error: "No client was named." };
 
   const { data, error } = await db
     .from("tenants")
@@ -181,7 +181,7 @@ export async function ownsTenant(
     .maybeSingle();
 
   if (error) {
-    return { ok: false, error: `Could not check that tenant: ${error.message}` };
+    return { ok: false, error: `Could not check that client: ${error.message}` };
   }
   /*
    * A tenant that does not exist and one belonging to somebody else get the
@@ -190,7 +190,7 @@ export async function ownsTenant(
    * in a dormitory this caller was not given.
    */
   if (!data || !sees(caller, data.rm_key as string | null, data.property_code as string | null)) {
-    return { ok: false, error: "That tenant is not on your list." };
+    return { ok: false, error: "That client is not on your list." };
   }
   return { ok: true };
 }
@@ -214,8 +214,8 @@ export async function ownsTenants(
       ok: false,
       error:
         outside.length === 1
-          ? "One of these tenants is not on your list, so nothing was sent."
-          : `${outside.length} of these tenants are not on your list, so nothing was sent.`,
+          ? "One of these clients is not on your list, so nothing was sent."
+          : `${outside.length} of these clients are not on your list, so nothing was sent.`,
     };
   }
   return { ok: true };

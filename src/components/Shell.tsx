@@ -118,7 +118,7 @@ export const NAV: {
     label: "Send By Hand",
     group: "The cycle",
     when: "with each send",
-    note: "Letters for tenants with no email address.",
+    note: "Letters for clients with no email address.",
     /* The By hand tab of Reminder Emails since 24 October. */
     hidden: true,
   },
@@ -161,7 +161,7 @@ export const NAV: {
     /* Kept out of the menu at the client's request. Still at /defaulters. */
     hidden: true,
     group: "Review",
-    note: "Tenants whose payment fails month after month.",
+    note: "Clients whose payment fails month after month.",
   },
   {
     // Directly after Repeat Defaulters, because the two answer neighbouring
@@ -173,7 +173,7 @@ export const NAV: {
     /* Kept out of the menu at the client's request. Still at /chased. */
     hidden: true,
     group: "Review",
-    note: "Tenants who completed the whole cycle and still owe.",
+    note: "Clients who completed the whole cycle and still owe.",
   },
   {
     // Placed before Chased to the End on purpose. This says what moved since
@@ -242,9 +242,9 @@ export function navFor(pathname: string) {
   if (pathname.startsWith("/tenant/")) {
     return {
       href: pathname,
-      label: "Tenant",
+      label: "Client",
       group: "",
-      note: "One tenant's balance, charges and history.",
+      note: "One client's balance, charges and history.",
     };
   }
   return undefined;

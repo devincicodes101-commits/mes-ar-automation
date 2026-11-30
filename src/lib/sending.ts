@@ -32,7 +32,7 @@ export function assertSimulationOnly(): void {
   if (CAN_SEND_FOR_REAL) {
     throw new Error(
       "Real sending is not configured, and must not be switched on in the " +
-        "prototype. These letters go to MES's tenants.",
+        "prototype. These letters go to MES's clients.",
     );
   }
 }

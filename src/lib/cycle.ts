@@ -360,7 +360,7 @@ export function planFor(
       );
     if (unreachable.length > 0)
       out.push(
-        `${unreachable.length} tenants have no address, holding ` +
+        `${unreachable.length} clients have no address, holding ` +
           `${money(unreachableValue)}. They go to Send By Hand instead.`,
       );
     return out;
@@ -373,10 +373,10 @@ export function planFor(
         title: "GIRO deductions, and the first deadline passes",
         fromFlowTab: "14 calendar days credit from billing date for payment",
         willDo: [
-          `${owing.length} tenants are past 14 days from their billing date and enter the queue.`,
+          `${owing.length} clients are past 14 days from their billing date and enter the queue.`,
           p.giroCustomers.size > 0
             ? `${p.giroCustomers.size} pay by GIRO. If a deduction bounces it is the bank's failure, so they are held back from the fee on the 16th.`
-            : "No GIRO tenants are identifiable in this upload.",
+            : "No GIRO clients are identifiable in this upload.",
         ],
         blockers: [],
         affected: owing.length,
@@ -418,8 +418,8 @@ export function planFor(
           "Call Customer. Repeated calls allowed",
         willDo: [
           "The AR report is uploaded again first, and the month is rebuilt from it: the same routine as the 4th.",
-          `${fresh.length} tenants get MES's first reminder, across ${fresh.reduce((t, a) => t + a.emails.length, 0)} addresses.`,
-          "A tenant with several addresses gets it at all of them, not the first.",
+          `${fresh.length} clients get MES's first reminder, across ${fresh.reduce((t, a) => t + a.emails.length, 0)} addresses.`,
+          "A client with several addresses gets it at all of them, not the first.",
           again > 0
             ? `${again} already had it this cycle and are not sent it twice.`
             : "None of them has had it yet this cycle.",
@@ -438,7 +438,7 @@ export function planFor(
         fromFlowTab: "30 calendar days credit from billing date for payment",
         willDo: [
           "Anything billed 30 days ago and still unpaid is the debt the final notice cites.",
-          `${owing.length} tenants are still owing at this point.`,
+          `${owing.length} clients are still owing at this point.`,
         ],
         blockers: [],
         affected: owing.length,
@@ -458,10 +458,10 @@ export function planFor(
           "select one or more RMs from drop down)",
         willDo: [
           "The AR report is uploaded again first, the same routine as the 4th.",
-          `${due.length} tenants are charged the $${p.lateFees.fee} fee, before GST.`,
+          `${due.length} clients are charged the $${p.lateFees.fee} fee, before GST.`,
           p.giroCustomers.size > 0
             ? `${p.giroCustomers.size} are held back: they are on GIRO and a bounced deduction is not their failure.`
-            : "No tenant is held back for GIRO in this upload.",
+            : "No client is held back for GIRO in this upload.",
           p.managerReports.length === 0
             ? "No manager reports: this export carries no Primary Sales Rep column."
             : picked.length === p.managerReports.length
@@ -492,20 +492,20 @@ export function planFor(
           "Final Reminder - Bulk Email. Call Customer. Calling E-Form Update. " +
           "Repeated calls allowed. Call status count",
         willDo: [
-          `${fresh.length} tenants get the final notice.`,
+          `${fresh.length} clients get the final notice.`,
           /* Every one of them, now, rather than a count worth checking. The
              line used to read "None of them was reminded on the 7th, which is
              worth checking" while sending to all of them regardless. */
           "Each of them had the first reminder this month and has not paid since.",
           heldBack.length > 0
             ? `${heldBack.length} owe money but were never reminded, so they are held back until next month's 7th.`
-            : "Nobody is held back: every tenant who owes has already been reminded.",
-          "It cites the Employment of Foreign Manpower Regulations, so a tenant who has moved out must not receive it.",
+            : "Nobody is held back: every client who owes has already been reminded.",
+          "It cites the Employment of Foreign Manpower Regulations, so a client who has moved out must not receive it.",
           `${p.defaulters.length} have failed more than once and are flagged as repeat defaulters.`,
         ],
         blockers: [
           ...sendNote(),
-          "No file MES have sent says who has moved out, so every tenant is treated as still renting.",
+          "No file MES have sent says who has moved out, so every client is treated as still renting.",
         ],
         affected: fresh.length,
         value: value(fresh),
@@ -658,11 +658,11 @@ export function runDay(
     for (const a of owing) next.calls[a.id] = (next.calls[a.id] ?? 0) + 1;
     add({
       kind: "sent",
-      text: `First reminder written for ${fresh.length} tenants`,
+      text: `First reminder written for ${fresh.length} clients`,
       accounts: fresh.map((a) => a.companyName),
       value: sumExact(fresh, exactOverdue),
     });
-    add({ kind: "called", text: `${owing.length} tenants added to the call list` });
+    add({ kind: "called", text: `${owing.length} clients added to the call list` });
     for (const b of plan.blockers) add({ kind: "blocked", text: b });
   }
 
@@ -674,7 +674,7 @@ export function runDay(
     next.charged.push(...due.map((a) => a.id));
     add({
       kind: "charged",
-      text: `$${p.lateFees.fee} fee raised against ${due.length} tenants`,
+      text: `$${p.lateFees.fee} fee raised against ${due.length} clients`,
       accounts: due.map((a) => a.companyName),
       value: due.length * p.lateFees.fee,
     });
@@ -697,11 +697,11 @@ export function runDay(
     for (const a of owing) next.calls[a.id] = (next.calls[a.id] ?? 0) + 1;
     add({
       kind: "sent",
-      text: `Final notice written for ${fresh.length} tenants`,
+      text: `Final notice written for ${fresh.length} clients`,
       accounts: fresh.map((a) => a.companyName),
       value: sumExact(fresh, exactOverdue),
     });
-    add({ kind: "called", text: `${owing.length} tenants rung again` });
+    add({ kind: "called", text: `${owing.length} clients rung again` });
     for (const b of plan.blockers) add({ kind: "blocked", text: b });
   }
 

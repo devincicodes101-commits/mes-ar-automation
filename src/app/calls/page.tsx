@@ -297,7 +297,7 @@ function WhoToPhone() {
 
         {todo.length > 0 ? (
           <div className="flex flex-col gap-2 border-b border-line-hair px-4 py-3 sm:px-5 lg:flex-row lg:items-center">
-            <div className="flex gap-1 overflow-x-auto rounded-md bg-surface-alt p-1" role="group" aria-label="Which tenants">
+            <div className="flex gap-1 overflow-x-auto rounded-md bg-surface-alt p-1" role="group" aria-label="Which clients">
               {(
                 [
                   ["all", "Everyone", todo.length],
@@ -338,8 +338,8 @@ function WhoToPhone() {
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Find a tenant by name or code"
-                aria-label="Find a tenant"
+                placeholder="Find a client by name or code"
+                aria-label="Find a client"
                 className="w-full rounded-md border bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted sm:py-1.5 sm:text-xs lg:w-60"
               />
             </div>
@@ -523,7 +523,7 @@ function WhoToPhone() {
                   type="search"
                   value={logQuery}
                   onChange={(e) => setLogQuery(e.target.value)}
-                  placeholder="Find a tenant or a note"
+                  placeholder="Find a client or a note"
                   aria-label="Find a logged call"
                   className="w-full rounded-md border bg-surface px-2.5 py-1.5 text-xs text-ink placeholder:text-ink-muted sm:w-52"
                 />

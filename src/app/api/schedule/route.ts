@@ -123,7 +123,7 @@ export async function POST(request: Request) {
         ok: false,
         error:
           "Only an administrator can run a day of the schedule. It raises fees " +
-          "and writes to tenants.",
+          "and writes to clients.",
       },
       { status: 403 },
     );

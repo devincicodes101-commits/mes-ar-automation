@@ -228,7 +228,7 @@ function Logins() {
                         value={u.manager ?? ""}
                         disabled={locked || busy === u.id || u.off}
                         onChange={(e) =>
-                          void change(u, { manager: e.target.value }, `${u.name} now sees ${managerDisplayName(e.target.value)}'s tenants`)
+                          void change(u, { manager: e.target.value }, `${u.name} now sees ${managerDisplayName(e.target.value)}'s clients`)
                         }
                         className="rounded-md border bg-surface px-2.5 py-1.5 text-xs text-ink disabled:opacity-60"
                       >
@@ -441,7 +441,7 @@ function AddLogin({
             </label>
             {role === "RM" ? (
               <label className="block">
-                <span className="mb-1.5 block text-xs font-medium text-ink-secondary">Their tenants</span>
+                <span className="mb-1.5 block text-xs font-medium text-ink-secondary">Their clients</span>
                 <select value={manager} onChange={(e) => setManager(e.target.value)} className={input}>
                   {managers.map((m) => (
                     <option key={m} value={m}>

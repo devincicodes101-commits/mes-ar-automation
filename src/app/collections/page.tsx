@@ -160,7 +160,7 @@ export default function ActionListPage() {
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <StatTile
-          label="Tenants to chase"
+          label="Clients to chase"
           value={String(queue.length)}
           note="Matching the filters below"
         />

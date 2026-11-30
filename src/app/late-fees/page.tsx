@@ -269,9 +269,9 @@ export default function LateFeesPage() {
           title="How the fee is worked out"
           hint={
             `${rule.basis === "flat" ? `SGD ${formatSgd(rule.value)} per account` : `${rule.value}% of what is overdue`}` +
-            `, for tenants unpaid ${rule.minimumAgeDays} days ${pastWhat}` +
+            `, for clients unpaid ${rule.minimumAgeDays} days ${pastWhat}` +
             `${rule.minimumBalance > 0 ? ` who owe more than SGD ${formatSgd(rule.minimumBalance)}` : ""}` +
-            `${rule.skipTerminated && anyMovedOut ? ". Moved-out tenants are skipped." : "."}`
+            `${rule.skipTerminated && anyMovedOut ? ". Moved-out clients are skipped." : "."}`
           }
           right={
             <button
@@ -289,7 +289,7 @@ export default function LateFeesPage() {
           <div className="flex flex-wrap items-center gap-3 border-b border-line-hair bg-surface-alt px-5 py-2.5">
             <StatusBadge kind="warning" label={`${approximate} approximate`} />
             <p className="text-[11px] leading-relaxed text-ink-muted">
-              The report has no invoice dates for these, so a tenant who has
+              The report has no invoice dates for these, so a client who has
               only just passed {rule.minimumAgeDays} days may be missing.
             </p>
           </div>
@@ -357,7 +357,7 @@ export default function LateFeesPage() {
               className="h-3.5 w-3.5 accent-[var(--accent)]"
             />
             <span className="text-xs text-ink-secondary">
-              Skip tenants who have moved out
+              Skip clients who have moved out
             </span>
           </label>
           ) : null}
@@ -468,8 +468,8 @@ export default function LateFeesPage() {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Find a tenant by name or code"
-            aria-label="Find a tenant"
+            placeholder="Find a client by name or code"
+            aria-label="Find a client"
             className="w-full shrink-0 rounded-md border bg-surface px-3 py-1.5 text-sm text-ink placeholder:text-ink-muted sm:text-xs lg:w-64"
           />
         </div>
@@ -477,11 +477,11 @@ export default function LateFeesPage() {
         {lines.length === 0 ? (
           <EmptyState
             title="No fees would be charged"
-            body="No tenant meets the rule above."
+            body="No client meets the rule above."
           />
         ) : shown.length === 0 ? (
           <EmptyState
-            title="No tenant matches that search"
+            title="No client matches that search"
             body="Clear the search to see everyone. Searching never changes what gets charged."
           />
         ) : (
@@ -490,7 +490,7 @@ export default function LateFeesPage() {
               <thead className="sticky top-0 z-10 bg-surface">
                 <tr className="border-b border-line-grid text-left">
                   <th className="px-4 py-2.5 text-xs font-medium text-ink-muted sm:px-5">
-                    Tenant
+                    Client
                   </th>
                   <th className="hidden px-3 py-2.5 text-right text-xs font-medium text-ink-muted sm:table-cell">
                     Overdue
@@ -612,7 +612,7 @@ export default function LateFeesPage() {
       {settled.length > 0 ? (
         <Card>
           <CardHeader
-            title="Settled: these tenants have since paid"
+            title="Settled: these clients have since paid"
             right={
               <div className="flex items-center gap-2">
                 <StatusBadge kind="good" label={`${settled.length} settled`} />
@@ -632,7 +632,7 @@ export default function LateFeesPage() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-line-hair text-left text-xs text-ink-muted">
-                  <th className="px-5 py-2 font-medium">Tenant</th>
+                  <th className="px-5 py-2 font-medium">Client</th>
                   <th className="px-3 py-2 font-medium">Month it was raised for</th>
                   <th className="px-5 py-2 text-right font-medium">Fee</th>
                 </tr>
@@ -641,7 +641,7 @@ export default function LateFeesPage() {
                 {settledPage.shown.map((f) => (
                   <tr key={f.id} className="border-b border-line-hair last:border-0">
                     <td className="px-5 py-3 text-ink-secondary">
-                      {f.companyName ?? "Former tenant"}
+                      {f.companyName ?? "Former client"}
                     </td>
                     <td className="tabular px-3 py-3 text-ink-secondary">{formatMonth(f.period)}</td>
                     <td className="tabular px-5 py-3 text-right text-ink-secondary">
@@ -675,7 +675,7 @@ export default function LateFeesPage() {
               <thead className="sticky top-0 z-10 bg-surface">
                 <tr className="border-b border-line-grid text-left">
                   <th className="px-4 py-2.5 text-xs font-medium text-ink-muted sm:px-5">
-                    Tenant
+                    Client
                   </th>
                   <th className="px-4 py-2.5 text-right text-xs font-medium text-ink-muted sm:px-5">
                     Overdue
@@ -713,7 +713,7 @@ export default function LateFeesPage() {
             <span className="tabular font-medium text-ink">
               SGD {formatSgd(totalFees)}
             </span>
-            . Each one is added to the tenant&apos;s statement and included in
+            . Each one is added to the client&apos;s statement and included in
             the file you load back into NetSuite.
           </p>
 
@@ -728,7 +728,7 @@ export default function LateFeesPage() {
               {rule.minimumBalance > 0
                 ? `, only where more than SGD ${formatSgd(rule.minimumBalance)} is overdue`
                 : ""}
-              {rule.skipTerminated ? ", excluding tenants who have moved out" : ""}
+              {rule.skipTerminated ? ", excluding clients who have moved out" : ""}
             </p>
           </div>
 

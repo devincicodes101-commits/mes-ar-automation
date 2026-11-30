@@ -161,7 +161,7 @@ export function checkUpload(
         readerRefusedIt
           ? {
               severity: "error",
-              title: "No tenant accounts were found",
+              title: "No client accounts were found",
               detail:
                 "The file was read but produced no customers, and it does " +
                 "not look like the aging detail export. Check it is not a " +
@@ -172,7 +172,7 @@ export function checkUpload(
               title: "Nobody owes anything in this report",
               detail:
                 "The file was read and holds no outstanding charges. If that " +
-                "is right, every tenant has paid. Applying it will take every " +
+                "is right, every client has paid. Applying it will take every " +
                 "figure on every screen to zero, so check the export ran over " +
                 "the period you meant before you do.",
             },
@@ -235,7 +235,7 @@ export function checkUpload(
     if (accounts.length > 0 && reach < 50) {
       out.push({
         severity: "warning",
-        title: `Only ${matched.length} of ${accounts.length} tenants can be emailed`,
+        title: `Only ${matched.length} of ${accounts.length} clients can be emailed`,
         detail:
           `The contact list matches ${reach}% of the accounts in this AR ` +
           "report. The two files are probably about different dormitories. " +
@@ -244,7 +244,7 @@ export function checkUpload(
     } else if (accounts.length > 0 && reach < 100) {
       out.push({
         severity: "note",
-        title: `${matched.length} of ${accounts.length} tenants can be emailed`,
+        title: `${matched.length} of ${accounts.length} clients can be emailed`,
         detail: `${accounts.length - matched.length} have no address and stay on the call list.`,
       });
     }
@@ -258,7 +258,7 @@ export function checkUpload(
         title: `The contact list is ${gap} days older than the AR report`,
         detail:
           `It is dated ${contacts.asOf}, the AR report ${aging?.asOf}. Any ` +
-          "tenant who moved in since will have no address on it.",
+          "client who moved in since will have no address on it.",
       });
     }
 

@@ -439,8 +439,8 @@ function backToTop(from: HTMLElement) {
 export function SearchBox({
   value,
   onChange,
-  placeholder = "Find a tenant by name or code",
-  label = "Find a tenant",
+  placeholder = "Find a client by name or code",
+  label = "Find a client",
   className = "sm:w-64",
 }: {
   value: string;

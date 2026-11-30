@@ -365,7 +365,7 @@ export default function RemindersPage() {
             ["sent", "Sent", deliveredOnly(store.emails).length],
             /* Every tenant and where they stand, which used to sit on The
                Schedule and repeat these tabs there. */
-            ["all", "All tenants", null],
+            ["all", "All clients", null],
             ["byhand", "By hand", null],
           ] as const)
             /* Only the reminders this login was given. */
@@ -395,13 +395,13 @@ export default function RemindersPage() {
 
         {view !== "all" && view !== "byhand" ? (
         <label className="flex items-center gap-2 lg:ml-auto">
-          <span className="sr-only">Find a tenant</span>
+          <span className="sr-only">Find a client</span>
           <input
             id="reminder-find"
             type="search"
             value={find}
             onChange={(e) => setFind(e.target.value)}
-            placeholder="Find a tenant or email address"
+            placeholder="Find a client or email address"
             className="w-full rounded-md border bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted sm:py-1.5 sm:text-xs lg:w-64"
           />
         </label>
@@ -421,7 +421,7 @@ export default function RemindersPage() {
           </b>{" "}
           due today {plan.underMinimum.length === 1 ? "is" : "are"} for less than the SGD{" "}
           {formatSgd(timing.window.minAmount)} minimum set on Settings, so{" "}
-          {plan.underMinimum.length === 1 ? "it is" : "they are"} not sent. All tenants marks{" "}
+          {plan.underMinimum.length === 1 ? "it is" : "they are"} not sent. All clients marks{" "}
           {plan.underMinimum.length === 1 ? "it" : "them"}.
         </div>
       ) : null}
@@ -430,7 +430,7 @@ export default function RemindersPage() {
         <div className="flex flex-col gap-2 rounded-lg border border-line-hair bg-surface px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-5">
           <span className="text-ink-secondary">
             <b className="text-ink">
-              {plan.noEmail.length} {plan.noEmail.length === 1 ? "tenant" : "tenants"}
+              {plan.noEmail.length} {plan.noEmail.length === 1 ? "client" : "clients"}
             </b>{" "}
             due a letter today {plan.noEmail.length === 1 ? "has" : "have"} no email address.
           </span>
@@ -451,7 +451,7 @@ export default function RemindersPage() {
           hint={`The 9am run sends these ${(() => {
             const n = view === "final" ? timing.window.final : timing.window.first;
             return `${n} ${n === 1 ? "day" : "days"}`;
-          })()} after each tenant's billing date. You can send them early from here.`}
+          })()} after each client's billing date. You can send them early from here.`}
           right={
             <div className="flex flex-wrap items-center gap-2">
               {/* The wording follows the tab. A dropdown here as well was a
@@ -473,7 +473,7 @@ export default function RemindersPage() {
 
         {pending.length === 0 ? (
           <EmptyState
-            title={`No tenants for the ${template.name.toLowerCase()}`}
+            title={`No clients for the ${template.name.toLowerCase()}`}
             body={
               view === "final"
                 ? "Nobody is due a final notice today."
@@ -667,11 +667,11 @@ export default function RemindersPage() {
       {bulk ? (
         <Modal
           wide
-          title={`Send the ${template.name.toLowerCase()} to ${pending.length} tenants`}
+          title={`Send the ${template.name.toLowerCase()} to ${pending.length} clients`}
           onClose={() => setBulk(false)}
         >
           <p className="text-xs leading-relaxed text-ink-secondary">
-            The same wording goes to everyone below, with each tenant&apos;s own
+            The same wording goes to everyone below, with each client&apos;s own
             name and the total for that billing date filled in. Nothing has
             been sent yet.
           </p>
@@ -681,7 +681,7 @@ export default function RemindersPage() {
               <thead className="sticky top-0 bg-surface-alt">
                 <tr className="text-left">
                   <th className="border-b border-line-grid px-3 py-2 font-medium text-ink-muted">
-                    Tenant
+                    Client
                   </th>
                   <th className="border-b border-line-grid px-3 py-2 font-medium text-ink-muted">
                     Going to

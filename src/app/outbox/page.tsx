@@ -220,7 +220,7 @@ export default function OutboxPage() {
         {unreachable.length === 0 ? (
           <EmptyState
             title="Everyone can be reached"
-            body="Every tenant with a balance has at least one email address."
+            body="Every client with a balance has at least one email address."
           />
         ) : (
           <ScrollPanel max={320}>
@@ -228,7 +228,7 @@ export default function OutboxPage() {
               <thead className="sticky top-0 z-10 bg-surface">
                 <tr className="border-b border-line-grid text-left">
                   <th className="px-5 py-2.5 text-xs font-medium text-ink-muted">
-                    Tenant
+                    Client
                   </th>
                   <th className="px-3 py-2.5 text-xs font-medium text-ink-muted">
                     Dormitory

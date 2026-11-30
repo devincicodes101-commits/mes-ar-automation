@@ -857,7 +857,7 @@ export function recordEmails(
     emails.length > 1
       ? [
           log(
-            `Sent the ${emails[0].templateName.toLowerCase()} to ${emails.length} tenants`,
+            `Sent the ${emails[0].templateName.toLowerCase()} to ${emails.length} clients`,
             "Bulk send",
           ),
         ]

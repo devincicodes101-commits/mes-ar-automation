@@ -67,7 +67,7 @@ export function BillingCycles({
           <thead>
             <tr className="border-b border-line-grid text-left">
               <th className="px-5 py-2.5 text-xs font-medium text-ink-muted">Billed on</th>
-              <th className="px-3 py-2.5 text-right text-xs font-medium text-ink-muted">Tenants</th>
+              <th className="px-3 py-2.5 text-right text-xs font-medium text-ink-muted">Clients</th>
               <th className="px-3 py-2.5 text-right text-xs font-medium text-ink-muted">Still owed</th>
               <th className="px-3 py-2.5 text-xs font-medium text-ink-muted">First reminder</th>
               <th className="px-5 py-2.5 text-xs font-medium text-ink-muted">Final notice</th>

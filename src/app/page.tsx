@@ -167,14 +167,14 @@ export default function AgingBoardPage() {
           label="Overdue"
           prefix="SGD"
           value={formatSgd(k.overdue)}
-          note={`${k.actionable} ${k.actionable === 1 ? "tenant" : "tenants"} to chase`}
+          note={`${k.actionable} ${k.actionable === 1 ? "client" : "clients"} to chase`}
           emphasis
         />
         <StatTile
           label="Total owed"
           prefix="SGD"
           value={formatSgd(k.outstanding)}
-          note={`${whoOwe.length} ${whoOwe.length === 1 ? "tenant owes" : "tenants owe"}`}
+          note={`${whoOwe.length} ${whoOwe.length === 1 ? "client owes" : "clients owe"}`}
         />
         <StatTile
           label="Over 90 days"
@@ -189,7 +189,7 @@ export default function AgingBoardPage() {
 
       <Card>
         <CardHeader
-          title="Tenants"
+          title="Clients"
           hint={`Report of ${formatDate(ds.asOf)} · ${aging ? "click a column to sort" : "most overdue first"}`}
           right={
             <button
@@ -213,8 +213,8 @@ export default function AgingBoardPage() {
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Find a tenant by name or code"
-              aria-label="Find a tenant"
+              placeholder="Find a client by name or code"
+              aria-label="Find a client"
               className="w-full rounded-md border bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted sm:w-64 sm:py-1.5 sm:text-xs"
             />
             {dorms.length > 1 ? (
@@ -235,7 +235,7 @@ export default function AgingBoardPage() {
           <div
             className="flex gap-1 overflow-x-auto rounded-md bg-surface-alt p-1 lg:ml-auto"
             role="group"
-            aria-label="Which tenants"
+            aria-label="Which clients"
           >
             {(
               [
@@ -263,7 +263,7 @@ export default function AgingBoardPage() {
 
         {owing.length === 0 ? (
           <EmptyState
-            title={show === "overdue" && !query.trim() ? "Nobody here is overdue" : "No tenants match"}
+            title={show === "overdue" && !query.trim() ? "Nobody here is overdue" : "No clients match"}
             body="Try another search or dormitory, or choose All."
           />
         ) : aging ? (
@@ -365,7 +365,7 @@ export default function AgingBoardPage() {
             <table className="w-full border-collapse text-sm">
               <thead className="sticky top-0 z-10 bg-surface">
                 <tr className="border-b border-line-grid text-left text-xs font-medium text-ink-muted">
-                  <th className="px-4 py-2.5 sm:px-5">Tenant</th>
+                  <th className="px-4 py-2.5 sm:px-5">Client</th>
                   {dorms.length > 1 ? <th className="hidden px-5 py-2.5 md:table-cell">Dormitory</th> : null}
                   <th className="hidden px-5 py-2.5 text-right sm:table-cell">Owed</th>
                   <th className="px-4 py-2.5 text-right sm:px-5">Overdue</th>
@@ -626,7 +626,7 @@ function ChargeTypeTable({
                     {r.isOneFm ? <Tag>1FM</Tag> : null}
                   </div>
                   <div className="mt-0.5 text-[11px] text-ink-muted">
-                    {r.invoices} invoices across {r.companies} tenants
+                    {r.invoices} invoices across {r.companies} clients
                   </div>
                 </td>
                 {BUCKETS.map((b) => {
@@ -758,7 +758,7 @@ function AccountRow({
             </p>
             {invoices.length === 0 ? (
               <p className="text-xs text-ink-muted">
-                No invoice lines for this tenant in the uploaded report.
+                No invoice lines for this client in the uploaded report.
               </p>
             ) : (
               <table className="w-full text-xs">

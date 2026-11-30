@@ -53,7 +53,7 @@ export const ROLE_SUMMARY: Record<Role, string> = {
   admin:
     "The full monthly cycle: upload, send, call, raise fees, export. Manages logins, but not a super admin's.",
   CSD: "The daily collections work. Cannot change settings or manage users.",
-  RM: "Only the tenants assigned to them. They can log a call and record a promise, and nothing else.",
+  RM: "Only the clients assigned to them. They can log a call and record a promise, and nothing else.",
   Management: "Totals and reports across every property. Read only.",
 };
 
@@ -81,9 +81,9 @@ export type Capability =
   | "read-audit-log";
 
 export const CAPABILITY_LABEL: Record<Capability, string> = {
-  "view-all-tenants": "See every tenant",
-  "view-own-tenants": "See only their own tenants",
-  "view-tenant-emails": "See tenant email addresses",
+  "view-all-tenants": "See every client",
+  "view-own-tenants": "See only their own clients",
+  "view-tenant-emails": "See client email addresses",
   "upload-reports": "Upload the monthly reports",
   "send-reminders": "Send reminder emails",
   "log-calls": "Log a call",

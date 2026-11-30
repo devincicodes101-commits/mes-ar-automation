@@ -648,7 +648,7 @@ export async function GET(request: Request) {
     const letterLine =
       letters.length > 0
         ? `${firstCount} first reminder${firstCount === 1 ? "" : "s"} and ` +
-          `${finalCount} final notice${finalCount === 1 ? "" : "s"}, counted from each tenant's billing date`
+          `${finalCount} final notice${finalCount === 1 ? "" : "s"}, counted from each client's billing date`
         : null;
     const title =
       [plan?.title ?? null, letterLine].filter(Boolean).join(" · ") ||

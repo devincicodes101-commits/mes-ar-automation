@@ -220,7 +220,7 @@ export function reportAgeDays(reportDate: string | null, today: SgDate): number 
 export function reportAgeWarning(ageDays: number | null, after: number = AGEING_AFTER_DAYS): string | null {
   if (ageDays === null || ageDays <= after) return null;
   return (
-    `The newest report is ${ageDays} days old. The run acted on it, but a tenant ` +
+    `The newest report is ${ageDays} days old. The run acted on it, but a client ` +
     "who has paid since it was exported is still in it. Upload a newer report."
   );
 }

@@ -181,7 +181,7 @@ function ActivityLog() {
         kind: "fee",
         actor: null,
         text: `Late payment fee of SGD ${formatSgd(f.amount)} raised`,
-        subject: names.get(f.tenantId) ?? f.companyName ?? "Former tenant",
+        subject: names.get(f.tenantId) ?? f.companyName ?? "Former client",
       });
     }
     for (const r of runs) {
@@ -263,7 +263,7 @@ function ActivityLog() {
               onChange={(e) => {
                 setQuery(e.target.value);
               }}
-              placeholder="Find a tenant, a person or an action"
+              placeholder="Find a client, a person or an action"
               aria-label="Find an entry"
               className="w-full rounded-md border bg-surface px-3 py-1.5 text-sm text-ink placeholder:text-ink-muted sm:text-xs lg:ml-auto lg:w-64"
             />

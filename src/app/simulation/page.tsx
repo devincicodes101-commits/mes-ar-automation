@@ -134,7 +134,7 @@ export default function SimulationPage() {
           "Nothing here is yours",
           anyRep
             ? "This file names other relationship managers, none of them you. The names in MES's sample are placeholders."
-            : "This export carries no Primary Sales Rep column, so no tenant is assigned to any manager.",
+            : "This export carries no Primary Sales Rep column, so no client is assigned to any manager.",
         );
       } else {
         notify(
@@ -198,7 +198,7 @@ export default function SimulationPage() {
                     Use the file already uploaded
                   </p>
                   <p className="mt-0.5 text-[11px] text-ink-muted">
-                    {ds.label} &middot; {ds.accounts.length} tenants, as at{" "}
+                    {ds.label} &middot; {ds.accounts.length} clients, as at{" "}
                     {ds.asOf}. Nothing is changed by running a month against it.
                   </p>
                 </div>
@@ -233,13 +233,13 @@ export default function SimulationPage() {
 
       {pipeline && role === "RM" && pipeline.accounts.length === 0 ? (
         <Card className="px-5 py-4">
-          <StatusBadge kind="warning" label="No tenants assigned to you" />
+          <StatusBadge kind="warning" label="No clients assigned to you" />
           <p className="mt-2 max-w-prose text-xs leading-relaxed text-ink-secondary">
-            A relationship manager sees only their own tenants, and this upload
+            A relationship manager sees only their own clients, and this upload
             assigns none to you. MES&rsquo;s sample data uses placeholder
             manager names, and the export they asked us to upload does not
             always carry the Primary Sales Rep column at all. Until they send
-            the real manager list, no manager can be shown their own tenants.
+            the real manager list, no manager can be shown their own clients.
           </p>
         </Card>
       ) : null}
@@ -250,7 +250,7 @@ export default function SimulationPage() {
             <StatTile
               label="Still owing"
               value={String(snap.owing)}
-              note={`${formatSgd(snap.owed)} of ${snap.tenants} tenants`}
+              note={`${formatSgd(snap.owed)} of ${snap.tenants} clients`}
               emphasis
             />
             <StatTile
@@ -348,7 +348,7 @@ export default function SimulationPage() {
                       {ordinal(nextDay)}, {plan.title.toLowerCase()}
                     </h3>
                     <span className="text-[11px] text-ink-muted">
-                      {plan.affected} tenants &middot; {formatSgd(plan.value)}
+                      {plan.affected} clients &middot; {formatSgd(plan.value)}
                     </span>
                   </div>
 
@@ -404,7 +404,7 @@ export default function SimulationPage() {
                 </div>
               ) : (
                 <div className="border-t border-line-hair px-5 py-4 text-xs text-ink-secondary">
-                  The month is finished. {snap.owing} tenants are still owing{" "}
+                  The month is finished. {snap.owing} clients are still owing{" "}
                   {formatSgd(snap.owed)}, which is what carries into next month.
                 </div>
               )}
@@ -453,7 +453,7 @@ function MeanwhileCard({
     <Card>
       <CardHeader
         title="Meanwhile, in the real world"
-        hint="Mark a tenant as having paid, or as having promised on the phone. Every later day changes accordingly."
+        hint="Mark a client as having paid, or as having promised on the phone. Every later day changes accordingly."
       />
       {owing.length === 0 ? (
         <EmptyState title="Nobody is owing" body="Nothing left to chase this month." />
@@ -776,7 +776,7 @@ function RmPicker({
       </div>
 
       <p className="mt-1.5 text-[11px] leading-relaxed text-ink-muted">
-        Each manager gets their own sheet, covering only their tenants. The
+        Each manager gets their own sheet, covering only their clients. The
         $100 fees are raised either way. Choosing here decides who is
         told, not who is charged.
       </p>

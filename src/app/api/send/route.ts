@@ -85,7 +85,7 @@ export async function POST(request: Request) {
       {
         ok: false,
         error:
-          `A ${who.caller.role} may read the reports but not write to tenants. ` +
+          `A ${who.caller.role} may read the reports but not write to clients. ` +
           "Sending is for the AR team and the administrators.",
       },
       { status: 403 },

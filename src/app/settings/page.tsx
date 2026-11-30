@@ -394,15 +394,15 @@ function ReminderTiming() {
               className="rounded-md border bg-surface px-2.5 py-1.5 text-sm text-ink disabled:opacity-50"
             >
               <option value="letter">in the reminder itself</option>
-              <option value="balance">owed by the tenant in all</option>
+              <option value="balance">owed by the client in all</option>
             </select>
             <span className="w-full text-[11px] text-ink-muted sm:pl-[15.5rem]">
               {!minValid
                 ? `Enter an amount from 0 to ${MAX_MIN_AMOUNT.toLocaleString("en-SG")}.`
                 : draft.minAmount > 0
                   ? draft.minAgainst === "balance"
-                    ? "A tenant who owes less than this in all is not sent a reminder."
-                    : "A reminder that would ask for less than this is not sent. The tenant still gets one for any bill above it."
+                    ? "A client who owes less than this in all is not sent a reminder."
+                    : "A reminder that would ask for less than this is not sent. The client still gets one for any bill above it."
                   : "0: every reminder goes, whatever it asks for."}
             </span>
           </div>
@@ -437,7 +437,7 @@ function ReminderTiming() {
       {example ? (
         <div className="border-t border-line-hair bg-surface-alt px-5 py-3">
           <p className="text-[11px] leading-relaxed text-ink-secondary">
-            A tenant billed on <b className="text-ink">15 August</b> would be
+            A client billed on <b className="text-ink">15 August</b> would be
             sent the first reminder on{" "}
             <b className="text-ink">{nice(example.first)}</b> and the final
             notice on <b className="text-ink">{nice(example.final)}</b>.

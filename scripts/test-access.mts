@@ -286,7 +286,7 @@ check("a manager given BSD may not write about their own JPD1 tenant", (await ow
 check("a batch inside their dormitory goes", (await ownsTenants(db, csdJpd1, ["a-jpd1", "b-jpd1"])).ok, true);
 check("a batch with one tenant outside is refused whole",
       await ownsTenants(db, csdJpd1, ["a-jpd1", "c-bsd"]),
-      { ok: false, error: "One of these tenants is not on your list, so nothing was sent." });
+      { ok: false, error: "One of these clients is not on your list, so nothing was sent." });
 check("an officer with every dormitory is never asked", (await ownsTenants(db, csdAll, ["anything"])).ok, true);
 
 console.log(failures === 0 ? "\nALL CHECKS PASS" : `\n${failures} CHECK(S) FAILED`);

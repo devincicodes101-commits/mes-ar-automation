@@ -124,7 +124,7 @@ export function HandComposer({
   const leftovers = Array.from(new Set((subject + body).match(/\{\{\w+\}\}/g) ?? []));
 
   const problem = !tenant
-    ? "Pick the tenant first."
+    ? "Pick the client first."
     : addresses.length === 0
       ? "Type the address to send it to."
       : badAddress
@@ -132,7 +132,7 @@ export function HandComposer({
         : subject.trim() === "" || body.trim() === ""
           ? "The subject or the letter is empty."
           : leftovers.length > 0
-            ? `${leftovers.join(", ")} did not fill in. The tenant would see it as typed.`
+            ? `${leftovers.join(", ")} did not fill in. The client would see it as typed.`
             : null;
 
   function reset() {
@@ -173,12 +173,12 @@ export function HandComposer({
     <Card>
       <CardHeader
         title="Write and send an email"
-        hint="Pick a tenant and a letter. It starts in the wording saved on Settings, and you can change anything before sending."
+        hint="Pick a client and a letter. It starts in the wording saved on Settings, and you can change anything before sending."
       />
       <div className="space-y-4 px-4 py-4 sm:px-5">
         {/* 1. The tenant */}
         <div>
-          <span className="mb-1.5 block text-xs font-medium text-ink-secondary">Tenant</span>
+          <span className="mb-1.5 block text-xs font-medium text-ink-secondary">Client</span>
           {tenant ? (
             <div className="flex flex-wrap items-center gap-2 rounded-md border border-line-hair bg-surface-alt px-3 py-2 text-sm">
               <span className="font-medium text-ink">{tenant.companyName}</span>
@@ -187,7 +187,7 @@ export function HandComposer({
               <button
                 type="button"
                 onClick={() => {
-                  if (touched && !window.confirm("Pick another tenant? The letter you typed will be cleared.")) return;
+                  if (touched && !window.confirm("Pick another client? The letter you typed will be cleared.")) return;
                   reset();
                 }}
                 className="ml-auto rounded border border-line-hair px-2 py-0.5 text-[11px] text-ink-secondary hover:border-line-strong"
@@ -202,7 +202,7 @@ export function HandComposer({
                 value={find}
                 onChange={(e) => setFind(e.target.value)}
                 placeholder="Type a company name or DORM code"
-                aria-label="Find the tenant"
+                aria-label="Find the client"
                 className="w-full rounded-md border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted"
               />
               {matches.length > 0 ? (
@@ -224,7 +224,7 @@ export function HandComposer({
                   ))}
                 </ul>
               ) : find.trim() !== "" ? (
-                <p className="mt-1.5 text-[11px] text-ink-muted">No tenant matches.</p>
+                <p className="mt-1.5 text-[11px] text-ink-muted">No client matches.</p>
               ) : null}
             </div>
           )}
@@ -332,7 +332,7 @@ export function HandComposer({
                 {!canAct
                   ? "Your login cannot send this letter."
                   : problem ??
-                    `Counts as this tenant's ${NAMES[stage].toLowerCase()} for their open bills, so the 9am run will not send it again.`}
+                    `Counts as this client's ${NAMES[stage].toLowerCase()} for their open bills, so the 9am run will not send it again.`}
               </span>
             </div>
           </>

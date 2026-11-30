@@ -419,7 +419,7 @@ export function parseSummary(wb: XLSX.WorkBook): ParsedSummary {
       sheet: "-",
       row: null,
       severity: "error",
-      message: "No tenant rows were found in this workbook.",
+      message: "No client rows were found in this workbook.",
     });
   }
 
@@ -888,7 +888,7 @@ export async function parseWorkbook(file: File): Promise<ParseResult> {
           message:
             `"${file.name}" is an image or PDF. Amounts and account numbers ` +
             "cannot be read reliably from a picture, and a misread digit would " +
-            "mean chasing the wrong tenant for the wrong sum. Please export " +
+            "mean chasing the wrong client for the wrong sum. Please export " +
             "the report as CSV or Excel instead."
         },
       ],

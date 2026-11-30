@@ -115,7 +115,7 @@ export default function AccessPage() {
         </div>
         <p className="border-t border-line-hair px-5 py-3 text-[11px] leading-relaxed text-ink-muted">
           Dormitories work the same way: a login sees all four unless an administrator ticks only some. A
-          relationship manager narrowed to a dormitory sees their own tenants in it. Administrators are never
+          relationship manager narrowed to a dormitory sees their own clients in it. Administrators are never
           narrowed, and the 9am run still sends every reminder that falls due.
         </p>
       </Card>
@@ -125,9 +125,9 @@ export default function AccessPage() {
         <ul className="divide-y divide-line-grid">
           {[
             "Every table refuses access by default, so a mistake fails closed rather than open.",
-            "A relationship manager can only read their own tenants, checked on every query.",
-            "A login narrowed to some dormitories can only read tenants in those, checked the same way.",
-            "Tenant email addresses are withheld from relationship managers, as personal data under the PDPA.",
+            "A relationship manager can only read their own clients, checked on every query.",
+            "A login narrowed to some dormitories can only read clients in those, checked the same way.",
+            "Client email addresses are withheld from relationship managers, as personal data under the PDPA.",
             "Passwords are held by the sign-in service, never by this system.",
             "The activity log can be added to, never changed or deleted, by anyone.",
             "A login is switched off rather than deleted, so the record of who did what stays readable.",

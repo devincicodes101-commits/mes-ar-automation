@@ -190,9 +190,9 @@ export default function ChecksPage() {
           Then Upload Reports, drop both in, and open the Dry Run. The report
           dates itself 15 September 2026 from its own lines, and carries 31
           charge lines across 11 accounts and 22 separate billing runs. On the
-          7th five tenants are reminded across eight addresses; on the 16th five
+          7th five clients are reminded across eight addresses; on the 16th five
           are charged the fee and two are held back for GIRO; on the 21st one is
-          flagged as a repeat defaulter. Two tenants have no address anywhere
+          flagged as a repeat defaulter. Two clients have no address anywhere
           and go to Send By Hand. If those numbers appear, the screens and these
           cases agree.
         </div>

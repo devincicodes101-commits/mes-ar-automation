@@ -47,7 +47,7 @@ const MAX_LENGTH = 20_000;
  */
 export function checkWording(subject: string, body: string): string | null {
   if (subject.trim().length === 0) return "The subject is empty.";
-  if (body.trim().length === 0) return "The letter is empty. A letter with no words would reach the tenant blank.";
+  if (body.trim().length === 0) return "The letter is empty. A letter with no words would reach the client blank.";
   if (subject.length > 300) return "The subject is too long.";
   if (body.length > MAX_LENGTH) return "The letter is too long.";
 
@@ -56,7 +56,7 @@ export function checkWording(subject: string, body: string): string | null {
     .filter((name) => !(FILLED_IN as readonly string[]).includes(name));
   if (unknown.length > 0) {
     return (
-      `{{${unknown[0]}}} is not something the system fills in, so it would go to the tenant as typed. ` +
+      `{{${unknown[0]}}} is not something the system fills in, so it would go to the client as typed. ` +
       `The ones it fills in are: ${FILLED_IN.map((n) => `{{${n}}}`).join(", ")}.`
     );
   }

@@ -389,7 +389,7 @@ export async function POST(request: Request) {
       const fee = body.record as { tenantId?: string; period?: string; amount?: number };
       if (!fee?.tenantId || !fee?.period) {
         return NextResponse.json(
-          { ok: false, error: "A late fee needs a tenant and a period." },
+          { ok: false, error: "A late fee needs a client and a period." },
           { status: 400 },
         );
       }
@@ -476,7 +476,7 @@ export async function POST(request: Request) {
         error: "The database refused this record, so it was not stored.",
         detail: error.message,
         hint: missingTenant
-          ? "This tenant is not in the database yet. Upload the AR report " +
+          ? "This client is not in the database yet. Upload the AR report " +
             "first, then log the call again."
           : null,
       },

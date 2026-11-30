@@ -32,8 +32,8 @@ export const SEED_USERS: User[] = [
 ];
 
 export const ROLE_SEES: Record<UserRole, string> = {
-  CSD: "Every tenant, every property. Can send reminders, log calls and raise fees.",
-  RM: "Only the tenants assigned to them. View only.",
+  CSD: "Every client, every property. Can send reminders, log calls and raise fees.",
+  RM: "Only the clients assigned to them. View only.",
   Management: "Totals and reports across every property. View only.",
 };
 
@@ -46,16 +46,16 @@ export interface Permission {
 }
 
 export const PERMISSIONS: Permission[] = [
-  { label: "See every tenant", csd: true, rm: false, management: true },
+  { label: "See every client", csd: true, rm: false, management: true },
   {
-    label: "See only their own tenants",
+    label: "See only their own clients",
     csd: false,
     rm: true,
     management: false,
     note: "Enforced by the database, not by hiding rows in the screen.",
   },
   {
-    label: "See tenant email addresses",
+    label: "See client email addresses",
     csd: true,
     rm: false,
     management: true,

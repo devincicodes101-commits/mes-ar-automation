@@ -204,7 +204,7 @@ export function describe(report: SendReport, what: string): { title: string; det
 
   if (stopped === 0) {
     return {
-      title: `${what} sent to ${report.sent} ${report.sent === 1 ? "tenant" : "tenants"}`,
+      title: `${what} sent to ${report.sent} ${report.sent === 1 ? "client" : "clients"}`,
       detail: "Each one was accepted by the mail server.",
     };
   }

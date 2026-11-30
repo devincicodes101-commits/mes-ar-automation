@@ -133,10 +133,10 @@ export default function TenantPage() {
         </div>
         <Card>
           <EmptyState
-            title="That tenant is not in the current report"
+            title="That client is not in the current report"
             body={
               events.length > 0
-                ? "They have a history here, so they were in an earlier one. A tenant " +
+                ? "They have a history here, so they were in an earlier one. A client " +
                   "who is gone from the newest report has paid in full."
                 : "Check the report on screen is the one you meant."
             }
@@ -292,7 +292,7 @@ function Timeline({
       {events.length === 0 ? (
         <EmptyState
           title="Nothing yet"
-          body="No letter has been sent, no call logged and no fee raised against this tenant."
+          body="No letter has been sent, no call logged and no fee raised against this client."
         />
       ) : (
         <ol className="divide-y divide-line-hair">
@@ -306,7 +306,7 @@ function Timeline({
               <div className="shrink-0 text-right">
                 <p className="tabular text-xs text-ink-secondary">{formatDate(e.at)}</p>
                 <p className="text-[11px] text-ink-muted">
-                  {e.reachedTheTenant ? "Sent to the tenant" : "Internal record"}
+                  {e.reachedTheTenant ? "Sent to the client" : "Internal record"}
                 </p>
                 {e.kind === "call" ? (
                   <button

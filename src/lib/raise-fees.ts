@@ -82,7 +82,7 @@ async function one(fee: FeeToRaise): Promise<string | null> {
  */
 export async function raiseFees(fees: FeeToRaise[]): Promise<RaiseOutcome> {
   if (fees.length === 0) {
-    return { raised: 0, failed: 0, title: "Nothing to raise", detail: "No tenant is due a fee." };
+    return { raised: 0, failed: 0, title: "Nothing to raise", detail: "No client is due a fee." };
   }
 
   let raised = 0;
@@ -120,7 +120,7 @@ export async function raiseFees(fees: FeeToRaise[]): Promise<RaiseOutcome> {
       raised,
       failed: 0,
       title: `${raised} late payment ${raised === 1 ? "fee" : "fees"} raised`,
-      detail: `SGD ${money.toFixed(2)} charged, and recorded against each tenant.`,
+      detail: `SGD ${money.toFixed(2)} charged, and recorded against each client.`,
     };
   }
 

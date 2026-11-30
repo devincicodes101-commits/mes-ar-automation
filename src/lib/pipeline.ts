@@ -182,7 +182,7 @@ export function buildPipeline(
        * an hour of somebody re-exporting something that was already right.
        */
       message:
-        "No manager report: no tenant here carries a relationship manager, " +
+        "No manager report: no client here carries a relationship manager, " +
         "so there is nothing to group them by. Either the Primary Sales Rep " +
         "column was missing from the file. It is on MES's Finance AR " +
         "Download tab but not on the Custom A/R Aging Detail, or nobody has " +

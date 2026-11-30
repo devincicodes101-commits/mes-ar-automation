@@ -48,8 +48,8 @@ section("MES's own two files, uploaded together");
 
 const both = checkUpload([ar, cl], null);
 check("the upload is usable", worst(both) === "error", false);
-check("it warns that most tenants cannot be emailed",
-  has(both, "of 190 tenants can be emailed"), true);
+check("it warns that most clients cannot be emailed",
+  has(both, "of 190 clients can be emailed"), true);
 check("and says the two files are about different dormitories",
   has(both, "different dormitories"), true);
 check("it warns the contact list is out of date",

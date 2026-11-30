@@ -153,7 +153,7 @@ export default function UploadPage() {
                 <span className="text-sm font-semibold text-ink">{formatMonth(ds.period)}</span>
               </div>
               <p className="mt-1.5 text-sm text-ink-secondary">
-                {ds.accounts.length} tenants · {ds.invoices.length} invoice lines · report of{" "}
+                {ds.accounts.length} clients · {ds.invoices.length} invoice lines · report of{" "}
                 {formatDate(ds.asOf)}
               </p>
             </div>
@@ -232,7 +232,7 @@ export default function UploadPage() {
             <p className="text-xs leading-snug text-ink-secondary">
               {guess.period === period
                 ? guess.basis === "bills"
-                  ? `Read from the file: ${guess.tenants} of ${guess.of} tenants were last billed in ${formatMonth(guess.period)}.`
+                  ? `Read from the file: ${guess.tenants} of ${guess.of} clients were last billed in ${formatMonth(guess.period)}.`
                   : `The file has no bill dates, so this is the month of the report date (${guess.example}). Please check it.`
                 : `The file reads as ${formatMonth(guess.period)}, but you chose ${formatMonth(period)}.`}
             </p>
@@ -564,7 +564,7 @@ function ApplyBar({
            */
           setAdopted(true);
           applyDataset(built);
-          onApplied(`${built.accounts.length} tenants loaded`);
+          onApplied(`${built.accounts.length} clients loaded`);
           await save(built);
         }}
         className="shrink-0 rounded-md border border-accent bg-accent px-5 py-2.5 text-sm font-medium text-accent-ink"
@@ -621,7 +621,7 @@ function WhatChanged({
     ["Paid in full, no longer in the report", of("settled")],
     ["Paid part, balance went down", of("down")],
     ["Owe more, balance went up", of("up")],
-    ["New tenants", of("new")],
+    ["New clients", of("new")],
   ];
   const shownDates = changed.bills.dates.slice(0, 4);
   return (
@@ -632,7 +632,7 @@ function WhatChanged({
           paying and a new set moving in. */}
       {changed.before.length > 0 && after.length > 0 && changed.moves.every((m) => m.direction === "settled" || m.direction === "new") ? (
         <p className="mb-1.5 text-crit-ink">
-          None of the tenants in this file are in the report in use. Check it is the right file before using it.
+          None of the clients in this file are in the report in use. Check it is the right file before using it.
         </p>
       ) : null}
       <ul className="divide-y divide-line-hair">
@@ -642,7 +642,7 @@ function WhatChanged({
               <summary className={`flex justify-between gap-3 ${list.length ? "cursor-pointer" : "pointer-events-none"}`}>
                 <span>{label}</span>
                 <span className="tabular font-medium text-ink">
-                  {list.length} {list.length === 1 ? "tenant" : "tenants"}
+                  {list.length} {list.length === 1 ? "client" : "clients"}
                 </span>
               </summary>
               <p className="mt-1 text-[11px] leading-relaxed text-ink-muted">
@@ -889,7 +889,7 @@ function ParseReport({
       {usingSample || balances || lines || contactList ? (
       <dl className="grid gap-px bg-line-grid sm:grid-cols-2 lg:grid-cols-4">
         <Figure
-          label="Tenant accounts"
+          label="Client accounts"
           value={String(accountCount)}
           note={
             balances
@@ -917,7 +917,7 @@ function ParseReport({
           value={detail || aging || contactList || usingSample ? String(emailCount) : "not loaded"}
           note={
             contactList && balances
-              ? `of ${accountCount} tenants · ${contactList.contacts.length} on the contact list`
+              ? `of ${accountCount} clients · ${contactList.contacts.length} on the contact list`
               : undefined
           }
         />
@@ -1070,7 +1070,7 @@ function Unclassified({
             </p>
           ) : null}
           <p className="mt-2 text-[11px] leading-relaxed text-ink-secondary">
-            These still count towards the tenant&apos;s balance, grouped under
+            These still count towards the client&apos;s balance, grouped under
             Other Charges. To add a rule for one, contact the system
             administrator.
           </p>

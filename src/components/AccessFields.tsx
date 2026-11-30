@@ -104,7 +104,7 @@ export function AccessFields({
                   {dormName(code)} <span className="text-ink-muted">({code})</span>
                   <span className="block text-[11px] text-ink-muted">
                     {inReport.has(code)
-                      ? `${inReport.get(code)} ${inReport.get(code) === 1 ? "tenant" : "tenants"} in the report`
+                      ? `${inReport.get(code)} ${inReport.get(code) === 1 ? "client" : "clients"} in the report`
                       : "None in the current report"}
                   </span>
                 </span>

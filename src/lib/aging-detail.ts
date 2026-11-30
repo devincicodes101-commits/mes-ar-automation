@@ -294,7 +294,7 @@ const COLUMNS = {
     names: ["Date"],
     purpose:
       "It is the billing date, and reminders are counted from it: without " +
-      "it no tenant can be placed in the chase at all, and the balance " +
+      "it no client can be placed in the chase at all, and the balance " +
       "cannot be split by billing run.",
   },
   description: {
@@ -332,11 +332,11 @@ const COLUMNS = {
   },
   industry: {
     names: ["End User: Industry Type", "Industry"],
-    purpose: "Reports will not group tenants by line of business.",
+    purpose: "Reports will not group clients by line of business.",
   },
   status: {
     names: ["Status"],
-    purpose: "Every tenant is assumed to be still renting.",
+    purpose: "Every client is assumed to be still renting.",
   },
 } as const satisfies Record<string, ColumnSpec>;
 
@@ -966,7 +966,7 @@ export function parseAgingDetail(wb: XLSX.WorkBook): ParsedAgingDetail {
       message:
         `${blankBalances} of ${blankBalances + invoices.length - blankBalances} ` +
         `line${blankBalances === 1 ? " has" : "s have"} no amount in the Open ` +
-        "Balance column, so what those tenants owe is not known rather than " +
+        "Balance column, so what those clients owe is not known rather than " +
         "nil. They are counted as 0 in every total on every screen, which " +
         "makes the figures below a floor and not the answer. MES's sample " +
         "export is deliberately incomplete here.",
@@ -1262,7 +1262,7 @@ export function parseAgingDetail(wb: XLSX.WorkBook): ParsedAgingDetail {
         `${PROPERTY_NAMES[fallbackProperty]} because every line has to sit ` +
         "somewhere, but nothing in the number says so. MES's own exports use " +
         "KTM- for entity level journals and those are expected; anything else " +
-        "is worth checking, because a line in the wrong block is a tenant " +
+        "is worth checking, because a line in the wrong block is a client " +
         "chased by the wrong manager.",
     });
   }
@@ -1293,7 +1293,7 @@ export function parseAgingDetail(wb: XLSX.WorkBook): ParsedAgingDetail {
       severity: looksLikeAnArExport ? "warning" : "error",
       message: looksLikeAnArExport
         ? "This report has no outstanding charges in it. If that is right, " +
-          "every tenant has paid and there is nothing to chase. If it is not, " +
+          "every client has paid and there is nothing to chase. If it is not, " +
           "check the export ran over the right period before applying it, " +
           "because storing this will replace whatever is on screen now."
         : "No invoice rows were found, and this does not look like an AR " +

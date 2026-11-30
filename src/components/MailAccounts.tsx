@@ -55,7 +55,7 @@ interface Status {
 const MODE_LABEL: Record<Status["mode"], { label: string; kind: "good" | "warning" | "critical" }> = {
   off: { label: "Nothing is sent", kind: "good" },
   allowed: { label: "Test addresses only", kind: "warning" },
-  everyone: { label: "Sending to real tenants", kind: "critical" },
+  everyone: { label: "Sending to real clients", kind: "critical" },
 };
 
 const when = (iso: string) => formatDate(iso);
@@ -557,13 +557,13 @@ function TestAddresses({ mode, onChanged }: { mode: Status["mode"]; onChanged: (
           {mode === "allowed"
             ? "In use now: only these addresses can receive a letter."
             : mode === "everyone"
-              ? "Not in use: sending is set to real tenants."
+              ? "Not in use: sending is set to real clients."
               : "Not in use: sending is off."}
         </span>
       </div>
       <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
         While sending is set to test addresses only, a letter goes out only if every address it is
-        going to is on this list. Anything else is held back and recorded, so a real tenant is never
+        going to is on this list. Anything else is held back and recorded, so a real client is never
         written to by mistake.
       </p>
 

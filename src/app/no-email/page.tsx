@@ -186,7 +186,7 @@ export default function NoEmailPage() {
         <StatTile
           label="Cannot be emailed"
           value={String(missing.length)}
-          note={total > 0 ? `of ${total} tenants` : "no tenants loaded"}
+          note={total > 0 ? `of ${total} clients` : "no clients loaded"}
           emphasis
         />
         <StatTile
@@ -204,7 +204,7 @@ export default function NoEmailPage() {
 
       <Card>
         <CardHeader
-          title="Tenants with no email address"
+          title="Clients with no email address"
           right={
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -233,7 +233,7 @@ export default function NoEmailPage() {
                   );
                   notify(
                     "Exception list downloaded",
-                    `${missing.length} tenants. Fill in the Email Address column and upload it as a contact list.`,
+                    `${missing.length} clients. Fill in the Email Address column and upload it as a contact list.`,
                   );
                 }}
                 className="rounded border border-line-hair px-2.5 py-1.5 text-xs text-ink-secondary hover:border-line-grid disabled:cursor-not-allowed disabled:opacity-40"
@@ -243,7 +243,7 @@ export default function NoEmailPage() {
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Find a tenant"
+                placeholder="Find a client"
                 className="w-44 rounded-md border border-line-strong bg-surface px-2.5 py-1.5 text-xs text-ink placeholder:text-ink-muted"
               />
             </div>
@@ -259,7 +259,7 @@ export default function NoEmailPage() {
         <div
           className="flex gap-1 overflow-x-auto rounded-md bg-surface-alt p-1 sm:inline-flex"
           role="group"
-          aria-label="Which tenants to show"
+          aria-label="Which clients to show"
         >
           {(
             [
@@ -289,17 +289,17 @@ export default function NoEmailPage() {
           <EmptyState
             title={
               missing.length === 0
-                ? "Every tenant has an address"
+                ? "Every client has an address"
                 : show === "sent"
                   ? "None sent by hand yet this month"
                   : "No letters due by hand today"
             }
             body={
               missing.length === 0
-                ? "Nothing needs sending by hand. Reminders go out on their own, counted from each tenant's billing date."
+                ? "Nothing needs sending by hand. Reminders go out on their own, counted from each client's billing date."
                 : show === "sent"
                   ? "Open a letter and mark it sent once you have posted it from Outlook."
-                  : "A tenant with no address gets their letter here on its day, as everyone else gets theirs by email. All lists every tenant without an address."
+                  : "A client with no address gets their letter here on its day, as everyone else gets theirs by email. All lists every client without an address."
             }
           />
         ) : (
@@ -307,7 +307,7 @@ export default function NoEmailPage() {
             <table className="w-full border-collapse text-sm sm:min-w-[640px]">
               <thead>
                 <tr className="border-b border-line-grid text-left">
-                  <th className="px-4 py-2.5 text-xs font-medium text-ink-muted sm:px-5">Tenant</th>
+                  <th className="px-4 py-2.5 text-xs font-medium text-ink-muted sm:px-5">Client</th>
                   {manyDorms ? (
                     <th className="hidden px-3 py-2.5 text-xs font-medium text-ink-muted md:table-cell">Dormitory</th>
                   ) : null}
@@ -526,7 +526,7 @@ function LetterModal({
             <StatusBadge kind="critical" label="Do not send yet" />
             <p className="mt-1.5 text-[11px] leading-relaxed text-ink-secondary">
               {leftovers.join(", ")} did not fill in. Sending this would show
-              the tenant the placeholder.
+              the client the placeholder.
             </p>
           </div>
         ) : null}
@@ -583,7 +583,7 @@ function LetterModal({
             <span className="text-[11px] text-ink-muted">
               {alreadySent
                 ? `Last marked sent on ${alreadySent.slice(0, 10)}.`
-                : "Records the chase against this tenant and this month."}
+                : "Records the chase against this client and this month."}
             </span>
           </div>
         </div>

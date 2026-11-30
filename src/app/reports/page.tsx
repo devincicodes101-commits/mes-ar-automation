@@ -71,7 +71,7 @@ const REPORTS: ReportDef[] = [
     name: "Industry breakdown",
     goesTo: "Management",
     when: "First working day of the month",
-    what: "Outstanding balances grouped by the tenant's line of business, to show which sectors are slipping.",
+    what: "Outstanding balances grouped by the client's line of business, to show which sectors are slipping.",
     confirmed: true,
   },
   {
@@ -79,7 +79,7 @@ const REPORTS: ReportDef[] = [
     name: "Relationship manager balances",
     goesTo: "Each RM",
     when: "Ongoing",
-    what: "One list per manager covering only their own tenants.",
+    what: "One list per manager covering only their own clients.",
     confirmed: false,
   },
 ];
@@ -349,7 +349,7 @@ export default function ReportsPage() {
             <table className="w-full border-collapse text-sm">
               <thead>
                 <tr className="border-b border-line-grid text-left">
-                  <th className="px-5 py-2.5 text-xs font-medium text-ink-muted">Tenant</th>
+                  <th className="px-5 py-2.5 text-xs font-medium text-ink-muted">Client</th>
                   <th className="px-3 py-2.5 text-right text-xs font-medium text-ink-muted">Deposit held</th>
                   <th className="px-5 py-2.5 text-right text-xs font-medium text-ink-muted">Outstanding</th>
                 </tr>
@@ -393,7 +393,7 @@ export default function ReportsPage() {
                 <div className="min-w-0 flex-1">
                   <p className="font-medium text-ink">{managerLabel(m.name)}</p>
                   <p className="mt-0.5 text-[11px] text-ink-muted">
-                    {m.accounts.length} tenants
+                    {m.accounts.length} clients
                   </p>
                 </div>
                 <div className="shrink-0 text-right">
@@ -435,7 +435,7 @@ export default function ReportsPage() {
           <div className="border-t border-line-hair px-5 py-3 text-[11px] leading-relaxed text-ink-muted">
             {depositRows === 0 ? (
               <>
-                Security Deposit and Risk Exposure are empty: no tenant in this
+                Security Deposit and Risk Exposure are empty: no client in this
                 report has a deposit line.
               </>
             ) : depositRows === managerRowCount ? (
@@ -659,7 +659,7 @@ export default function ReportsPage() {
                 Business type
               </th>
               <th className="px-3 py-2.5 text-right text-xs font-medium text-ink-muted">
-                Tenants
+                Clients
               </th>
               <th className="px-5 py-2.5 text-right text-xs font-medium text-ink-muted">
                 Outstanding
@@ -789,7 +789,7 @@ function buildReport(
           a.legacyNote ?? "",
         ]),
       ),
-      emptyReason: "No tenants are assigned to a relationship manager.",
+      emptyReason: "No clients are assigned to a relationship manager.",
     };
   }
 
@@ -807,7 +807,7 @@ function buildReport(
   return {
     headers: [
       "Business Type",
-      "Tenants",
+      "Clients",
       "Overdue SGD",
       "Total Outstanding SGD",
     ],
@@ -1065,7 +1065,7 @@ function ManagerSheet({
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           <p className="text-[11px] text-ink-muted">
             {report.entity ?? "MES Group"} &middot; as at {report.asOf ?? "unknown"}{" "}
-            &middot; {report.lineCount} tenants &middot; {formatSgd(report.total)}
+            &middot; {report.lineCount} clients &middot; {formatSgd(report.total)}
           </p>
           {/*
             * The workbook, not a CSV.

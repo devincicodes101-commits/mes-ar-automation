@@ -1453,7 +1453,7 @@ const emptyExport = () => {
 const nobodyOwes = emptyExport();
 check("an empty AR export reads without error", nobodyOwes.problems.filter((p) => p.severity === "error").length, 0);
 check("and says plainly that everyone has paid",
-      nobodyOwes.problems.some((p) => /every tenant has paid/.test(p.message)), true);
+      nobodyOwes.problems.some((p) => /every client has paid/.test(p.message)), true);
 check("it still knows the date it was run for", nobodyOwes.asOf !== null, true);
 check("and a dataset can be built from it, rather than nothing usable",
       datasetFromResults([nobodyOwes as never], "2026-11") !== null, true);
@@ -1482,8 +1482,8 @@ const emptyReport = (told: boolean) =>
 
 check("an empty report is refused when nobody vouches for it",
       emptyReport(false).payload, null);
-check("and the reason names the tenants, not the date",
-      emptyReport(false).problems.some((p) => p.what === "No tenants"), true);
+check("and the reason names the clients, not the date",
+      emptyReport(false).problems.some((p) => p.what === "No clients"), true);
 check("stated as empty, it maps",
       emptyReport(true).payload !== null, true);
 check("with no snapshots and no invoices",

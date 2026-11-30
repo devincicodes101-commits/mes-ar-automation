@@ -239,7 +239,7 @@ export async function sendingStatus(
           : /* The addresses are listed on Settings only, not in this sentence,
                which also shows on Reminder Emails. */
             `Test mode: only the ${allowlist.length} ${allowlist.length === 1 ? "address" : "addresses"} on the test list can be written to.`
-        : "Letters go to real tenants at the addresses on their account.";
+        : "Letters go to real clients at the addresses on their account.";
 
   return {
     mode,

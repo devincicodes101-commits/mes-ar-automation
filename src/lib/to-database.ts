@@ -234,7 +234,7 @@ export function toImportPayload(
 
   if (accounts.length === 0 && !nothingOutstanding) {
     problems.push({
-      what: "No tenants",
+      what: "No clients",
       detail: "The report was read but produced no accounts.",
     });
   }
@@ -339,7 +339,7 @@ export function toImportPayload(
 
   if (orphaned > 0) {
     problems.push({
-      what: `${orphaned} charge lines belong to no tenant`,
+      what: `${orphaned} charge lines belong to no client`,
       detail:
         "Every line is filed under a company at a dormitory. These name a " +
         "pair that is not in the accounts, so importing them would store a " +

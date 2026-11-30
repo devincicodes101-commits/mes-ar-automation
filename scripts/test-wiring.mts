@@ -1053,7 +1053,7 @@ console.log("\nA report with nothing in it is not automatically a broken one");
 const AGING = lib("aging-detail.ts");
 
 check("an empty report that looks like an AR export is a warning",
-      AGING.includes("every tenant has paid and there is nothing to chase"), true);
+      AGING.includes("every client has paid and there is nothing to chase"), true);
 check("and one that does not is still an error",
       AGING.includes("this does not look like an AR"), true);
 check("the two are told apart by the header and the date",
@@ -1212,7 +1212,7 @@ check("and an empty month does not ask for the invoices of no snapshots",
 check("the upload check defers to the reader rather than deciding again",
       UPLOAD_CHECKS.includes("readerRefusedIt"), true);
 check("but still speaks up when the reader rejected the file",
-      UPLOAD_CHECKS.includes("No tenant accounts were found"), true);
+      UPLOAD_CHECKS.includes("No client accounts were found"), true);
 
 /* --------------------------- a screen that says "sent" has to have sent --- */
 
@@ -2118,7 +2118,7 @@ check("and each reminder's tab only for a login given that letter",
         REM_W.includes('...(mayFinal ? (["final"] as const) : [])'), true);
 check("with a tab for each",
       REM_W.includes('"First reminder"') && REM_W.includes('"Final notice"') &&
-        REM_W.includes('"Sent"') && REM_W.includes('"All tenants"'), true);
+        REM_W.includes('"Sent"') && REM_W.includes('"All clients"'), true);
 /* Send By Hand is the By hand tab since 24 October: one menu entry for the job. */
 check("the tenants with no address are on the By hand tab, and the line opens it",
       REM_W.includes('["byhand", "By hand", null]') && REM_W.includes('{view === "byhand" ? <NoEmailPage /> : null}') &&

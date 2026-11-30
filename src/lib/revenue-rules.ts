@@ -107,7 +107,7 @@ export const REVENUE_RULES: readonly RevenueRule[] = [
     order: 4,
     type: "Cheque Admin Fee",
     keywords: ["CHEQUE"],
-    means: "The $50 charged when a tenant pays by cheque.",
+    means: "The $50 charged when a client pays by cheque.",
     ordering:
       "Above Admin Fee, for the same reason as the two rules above it. MES's " +
       "reminder letter says the charge exists but none has appeared in any " +
@@ -121,7 +121,7 @@ export const REVENUE_RULES: readonly RevenueRule[] = [
     order: 5,
     type: "Credit Note",
     keywords: ["CREDIT NOTE"],
-    means: "A credit raised against the tenant, offsetting what they owe.",
+    means: "A credit raised against the client, offsetting what they owe.",
     ordering:
       "Kept as its own type despite appearing once, because the amount is " +
       "negative and money moving the wrong way must not hide inside Other " +
@@ -205,7 +205,7 @@ export const REVENUE_RULES: readonly RevenueRule[] = [
     type: "Tenant Transfer",
     keywords: ["TENANT TRANSFER"],
     categories: ["Tenant Transfer"],
-    means: "Moving a tenant's workers between rooms or blocks.",
+    means: "Moving a client's workers between rooms or blocks.",
     ordering:
       "Below 1FM, like Sick Bay and Maintenance. Most transfers are raised " +
       "through 1FM and belong on that report; only a transfer billed " +
@@ -216,7 +216,7 @@ export const REVENUE_RULES: readonly RevenueRule[] = [
     type: "Unit Reinstatement",
     keywords: ["REINSTATEMENT"],
     categories: ["Unit reinstatement works"],
-    means: "Making a room good again after a tenant vacates it.",
+    means: "Making a room good again after a client vacates it.",
     ordering: "Below 1FM, same reason as Tenant Transfer.",
   },
   {

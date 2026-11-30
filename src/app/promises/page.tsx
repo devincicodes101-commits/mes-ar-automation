@@ -243,8 +243,8 @@ export default function PromisesPage() {
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Find a tenant"
-              aria-label="Find a tenant"
+              placeholder="Find a client"
+              aria-label="Find a client"
               className="w-full rounded-md border bg-surface px-3 py-1.5 text-sm text-ink placeholder:text-ink-muted sm:text-xs lg:ml-auto lg:w-60"
             />
           </div>
@@ -294,7 +294,7 @@ export default function PromisesPage() {
 
                       <div className="shrink-0 self-start sm:self-auto">
                         {p.confirmationSentAt ? (
-                          <StatusBadge kind="good" label="Confirmed to tenant" />
+                          <StatusBadge kind="good" label="Confirmed to client" />
                         ) : accountById(p.accountId)?.hasContact ? (
                           mayConfirm ? (
                             <button
@@ -363,13 +363,13 @@ function RecordPromise({ onClose }: { onClose: () => void }) {
       <p className="text-xs leading-relaxed text-ink-secondary">
         For a commitment that did not come from a logged call, such as a reply
         to a reminder. The system does not read your mailbox, so type what the
-        tenant said.
+        client said.
       </p>
 
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <label className="block sm:col-span-2">
           <span className="mb-1.5 block text-xs font-medium text-ink-secondary">
-            Tenant
+            Client
           </span>
           <input
             type="search"
@@ -386,7 +386,7 @@ function RecordPromise({ onClose }: { onClose: () => void }) {
               else if (q2 && hits.length === 1) setAccountId(hits[0].id);
             }}
             placeholder="Type a name or code to narrow the list"
-            aria-label="Find a tenant"
+            aria-label="Find a client"
             className="mb-2 w-full rounded-md border bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted"
           />
           <select
@@ -399,7 +399,7 @@ function RecordPromise({ onClose }: { onClose: () => void }) {
             className="w-full rounded-md border border-line-strong bg-surface px-3 py-2 text-sm text-ink"
           >
             <option value="">
-              {options.length === 0 ? "No tenant matches" : `Choose a tenant (${options.length})`}
+              {options.length === 0 ? "No client matches" : `Choose a client (${options.length})`}
             </option>
             {options.map((a) => (
               <option key={a.id} value={a.id}>

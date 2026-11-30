@@ -146,7 +146,7 @@ export default function DefaultersPage() {
           note="The hardest money to recover"
         />
         <StatTile
-          label="Worst single tenant"
+          label="Worst single client"
           prefix="SGD"
           value={formatSgd(rows[0]?.severe ?? 0)}
           note={rows[0]?.account.companyName ?? "None"}
@@ -155,7 +155,7 @@ export default function DefaultersPage() {
 
       <Card>
         <CardHeader
-          title="Tenants who keep failing to pay"
+          title="Clients who keep failing to pay"
           hint="Late once, or late every month."
         />
 
@@ -170,7 +170,7 @@ export default function DefaultersPage() {
               <thead className="sticky top-0 z-10 bg-surface">
                 <tr className="border-b border-line-grid text-left">
                   <th className="px-5 py-2.5 text-xs font-medium text-ink-muted">
-                    Tenant
+                    Client
                   </th>
                   <th className="px-3 py-2.5 text-xs font-medium text-ink-muted">
                     How bad
