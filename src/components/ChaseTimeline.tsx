@@ -2,7 +2,6 @@
 
 import { useMemo, useState } from "react";
 
-import { useSession } from "@/lib/session";
 import { useStore } from "@/lib/store";
 import { inSingapore } from "@/lib/schedule";
 import { useDataset, useDatasetState } from "@/lib/dataset";
@@ -12,14 +11,13 @@ import {
   letterPosition,
   reminderDatesFor,
   sentReminders,
+  underMinimum,
   type BillRun,
   type LetterPosition,
   type SentLetter,
 } from "@/lib/reminder-timing";
 import { useReminderWindow } from "@/lib/use-reminder-window";
 import { Card, CardHeader, EmptyState, Pagination, Skeleton, StatusBadge, TableSkeleton, TenantLink } from "@/components/ui";
-import { LetterEditor } from "@/components/LetterEditor";
-import { savedKey, useLetterEdits } from "@/lib/use-letter-edits";
 
 /**
  * Every bill's own two reminder dates, worked out from its billing date.
@@ -49,21 +47,22 @@ type StandingFilter =
   | LetterPosition["kind"]
   | "promised"
   | "not-chased"
-  | "no-date";
+  | "no-date"
+  | "under-minimum";
+
+/* Where a bill still has a letter to come, so the minimum on Settings is
+   what decides whether it is emailed. */
+const STILL_TO_COME: readonly LetterPosition["kind"][] = ["not-yet", "first-due", "first-sent", "final-due", "first-missed"];
 
 export function ChaseTimeline() {
   const ds = useDataset();
   const dataset = useDatasetState();
   const store = useStore();
-  const { canAct } = useSession();
   /* A month holds hundreds of tenants: found by name, narrowed by where they
      stand, and read a page at a time. */
   const [query, setQuery] = useState("");
   const [standing, setStanding] = useState<StandingFilter>("all");
   const [page, setPage] = useState(0);
-  /* Letters somebody has edited by hand: the 9am run sends those as edited. */
-  const { edits, loaded: editsLoaded, reload: reloadEdits } = useLetterEdits();
-  const [editing, setEditing] = useState<string | null>(null);
 
   /* The window the nine o'clock run uses, read from the same place it reads
      it. This card once read the browser's copy and could disagree with the
@@ -127,6 +126,13 @@ export function ChaseTimeline() {
         position:
           a.total > 0 && bill ? letterPosition(bill.billedOn, sentBy.get(a.id) ?? [], asOf, window) : null,
         promised: promisedFor.get(a.id) ?? null,
+        /*
+         * Under the minimum on Settings, so this bill's letters are held back.
+         * Judged on this bill's total, which is its letter's figure unless
+         * two bills fall due on one morning and go together - the run and
+         * Reminder Emails judge the letter as sent, and say so on the day.
+         */
+        under: a.total > 0 && bill ? underMinimum(bill.amount, a.total, window) : false,
       };
     };
     return ds.accounts
@@ -153,15 +159,18 @@ export function ChaseTimeline() {
   }
   if (rows.length === 0) return null;
 
-  const isEdited = (r: (typeof rows)[number]) =>
-    r.billedOn !== null &&
-    (edits.has(savedKey(r.id, "first-reminder", r.billedOn)) ||
-      edits.has(savedKey(r.id, "final-notice", r.billedOn)));
-  const editedCount = rows.filter((r) => r.total > 0 && isEdited(r)).length;
-  const editingRow = editing ? rows.find((r) => r.key === editing) ?? null : null;
-
+  /* Held back by the minimum, for a bill that still has a letter to come. */
+  const heldByMinimum = (r: (typeof rows)[number]) =>
+    r.under &&
+    !r.promised &&
+    r.position !== null &&
+    STILL_TO_COME.includes(r.position.kind) &&
+    /* A first reminder's day that passed leaves only the final notice, and
+       only if Settings send it without a first. */
+    (r.position.kind !== "first-missed" || r.position.finalComing);
   const count = (kind: LetterPosition["kind"]) =>
-    rows.filter((r) => r.total > 0 && !r.promised && r.position?.kind === kind).length;
+    rows.filter((r) => r.total > 0 && !r.promised && !heldByMinimum(r) && r.position?.kind === kind).length;
+  const underCount = rows.filter(heldByMinimum).length;
   const missing = rows.filter((r) => r.total > 0 && r.position === null).length;
   const owingCount = new Set(rows.filter((r) => r.total > 0).map((r) => r.id)).size;
   const tenantCount = new Set(rows.map((r) => r.id)).size;
@@ -178,7 +187,9 @@ export function ChaseTimeline() {
           ? r.total <= 0
           : f === "no-date"
             ? r.total > 0 && r.position === null
-            : r.total > 0 && !r.promised && r.position?.kind === f;
+            : f === "under-minimum"
+              ? heldByMinimum(r)
+              : r.total > 0 && !r.promised && !heldByMinimum(r) && r.position?.kind === f;
   const q = query.trim().toLowerCase();
   const filtered = rows.filter(
     (r) =>
@@ -201,6 +212,7 @@ export function ChaseTimeline() {
       ["first-missed", "First reminder day passed", count("first-missed")],
       ["final-missed", "Final notice day passed", count("final-missed")],
       ["promised", "Promised to pay", promisedCount],
+      ["under-minimum", "Under the minimum", underCount],
       ["not-chased", "Not chased", inCredit + nothingOwed],
       ["no-date", "No billing date", missing],
     ] as [StandingFilter, string, number][]
@@ -254,15 +266,6 @@ export function ChaseTimeline() {
         </span>
       </div>
 
-      {editedCount > 0 ? (
-        <div className="border-b border-line-hair bg-accent-wash px-4 py-2.5 text-xs leading-relaxed text-ink-secondary sm:px-5">
-          <b className="text-ink">
-            {editedCount} bill{editedCount === 1 ? " has" : "s have"} an edited letter.
-          </b>{" "}
-          The 9am run sends them the saved wording; everyone else gets the standard letter.
-        </div>
-      ) : null}
-
       {filtered.length === 0 ? (
         <EmptyState
           title="No tenants match"
@@ -278,8 +281,7 @@ export function ChaseTimeline() {
               <th className="hidden px-3 py-2.5 md:table-cell">First reminder</th>
               <th className="hidden px-3 py-2.5 md:table-cell">Final notice</th>
               <th className="hidden px-3 py-2.5 text-right md:table-cell">Owed</th>
-              <th className="px-3 py-2.5">Today</th>
-              <th className="hidden px-5 py-2.5 sm:table-cell">Letter</th>
+              <th className="px-3 py-2.5 pr-4 sm:pr-5">Today</th>
             </tr>
           </thead>
           <tbody>
@@ -313,28 +315,13 @@ export function ChaseTimeline() {
                 <td className="tabular hidden px-3 py-2.5 text-right text-ink md:table-cell">
                   {formatSgd(r.owed)}
                 </td>
-                <td className="px-3 py-2.5">
-                  <Standing position={r.position} promised={r.promised} total={r.total} />
-                </td>
-                <td className="hidden px-5 py-2.5 sm:table-cell">
-                  {r.total > 0 && r.billedOn ? (
-                    <div className="flex flex-col items-start gap-1">
-                      {/* Said here, not only inside the editor: an edited letter
-                          is sent as edited without anybody pressing send. */}
-                      {isEdited(r) ? (
-                        <StatusBadge kind="neutral" label="Edited" />
-                      ) : null}
-                      <button
-                        type="button"
-                        onClick={() => setEditing(r.key)}
-                        className="rounded-md border border-line-strong px-2.5 py-1 text-xs text-ink-secondary hover:border-accent hover:text-accent-text"
-                      >
-                        {canAct ? "Edit letter" : "View"}
-                      </button>
-                    </div>
-                  ) : (
-                    <span className="text-[11px] text-ink-muted">-</span>
-                  )}
+                <td className="px-3 py-2.5 pr-4 sm:pr-5">
+                  <Standing
+                    position={r.position}
+                    promised={r.promised}
+                    total={r.total}
+                    minimum={heldByMinimum(r) ? window.minAmount : null}
+                  />
                 </td>
               </tr>
             ))}
@@ -343,29 +330,6 @@ export function ChaseTimeline() {
       </div>
       )}
       <Pagination page={onPage} pageSize={CHASED_PAGE} total={filtered.length} onPage={setPage} />
-
-      {editingRow && editingRow.billedOn ? (
-        <LetterEditor
-          tenantId={editingRow.id}
-          companyName={editingRow.name}
-          billedOn={editingRow.billedOn}
-          owed={editingRow.owed}
-          sendOn={{ "first-reminder": editingRow.first, "final-notice": editingRow.final }}
-          startAt={
-            editingRow.position &&
-            (editingRow.position.kind === "first-sent" ||
-              editingRow.position.kind === "final-due" ||
-              editingRow.position.kind === "final-sent")
-              ? "final-notice"
-              : "first-reminder"
-          }
-          edits={edits}
-          editsLoaded={editsLoaded}
-          canEdit={canAct}
-          onSaved={reloadEdits}
-          onClose={() => setEditing(null)}
-        />
-      ) : null}
     </Card>
   );
 }
@@ -381,11 +345,14 @@ function Standing({
   position,
   promised,
   total,
+  minimum,
 }: {
   position: LetterPosition | null;
   promised: string | null;
   /** What the tenant owes. In credit or owing nothing, they are not chased. */
   total: number;
+  /** The minimum on Settings, when this bill is under it; null otherwise. */
+  minimum: number | null;
 }) {
   if (total < 0) return <StatusBadge kind="good" label="In credit, not chased" />;
   if (total === 0) return <StatusBadge kind="neutral" label="Nothing owed" />;
@@ -393,6 +360,24 @@ function Standing({
     return <StatusBadge kind="neutral" label={`Promised to pay by ${formatDate(promised)}`} />;
   }
   if (!position) return <StatusBadge kind="critical" label="No billing date" />;
+  if (minimum !== null) {
+    /* A first reminder that went before the minimum was set did go; what the
+       minimum stops is the final notice still to come. */
+    const firstWent = position.kind === "first-sent" ? position.firstSentOn : null;
+    return (
+      <div>
+        <StatusBadge
+          kind="neutral"
+          label={firstWent ? `First reminder sent ${formatDate(firstWent)}` : "Under the minimum, not emailed"}
+        />
+        <div className="mt-1 text-[11px] text-ink-muted">
+          {firstWent
+            ? `now under the SGD ${formatSgd(minimum)} minimum, so no final notice`
+            : `less than SGD ${formatSgd(minimum)}, the minimum on Settings`}
+        </div>
+      </div>
+    );
+  }
 
   switch (position.kind) {
     case "not-yet":

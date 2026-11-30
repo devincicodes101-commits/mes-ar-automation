@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "npm run test:revenue && npm run test:pipeline && npm run test:auth && npm run test:wiring && npm run test:behaviour && npm run test:checks && npm run test:schedule && npm run test:mail && npm run test:movement && npm run test:cases && next build",
+    "build": "npm run test:revenue && npm run test:pipeline && npm run test:auth && npm run test:wiring && npm run test:behaviour && npm run test:checks && npm run test:schedule && npm run test:mail && npm run test:movement && npm run test:access && npm run test:cases && next build",
     "start": "next start",
     "lint": "next lint",
     "test:revenue": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --disable-warning=ExperimentalWarning scripts/test-revenue.mts",
@@ -47,7 +47,9 @@
     "reset:data": "node scripts/reset-data.mjs",
     "simple": "node --experimental-strip-types scripts/build-simple.mts",
     "predict": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --disable-warning=ExperimentalWarning scripts/predict.mts",
-    "test:roles": "node scripts/test-roles.mjs"
+    "test:roles": "node scripts/test-roles.mjs",
+    "test:access": "node --conditions=react-server --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --disable-warning=ExperimentalWarning scripts/test-access.mts",
+    "test:access:db": "node scripts/test-access-rls.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.112.3",

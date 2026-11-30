@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
-import { identify, mayUpload } from "@/lib/api-auth";
+import { callerCan, identify } from "@/lib/api-auth";
+import { can } from "@/lib/auth";
 import { serverSupabase } from "@/lib/supabase-server";
 import { send } from "@/lib/mail";
 
@@ -64,13 +65,20 @@ export async function POST(request: Request) {
   if (!who.ok) {
     return NextResponse.json({ ok: false, error: who.error }, { status: who.status });
   }
-  if (!mayUpload(who.caller)) {
+  /*
+   * The email-reports permission: CSD and the administrators, the roles that
+   * could always send one, and since 0029 only a login given Reports & export.
+   * The report itself was built from what this login may see, so an officer
+   * given two dormitories emails a report of those two.
+   */
+  if (!callerCan(who.caller, "email-reports")) {
     return NextResponse.json(
       {
         ok: false,
-        error:
-          `A ${who.caller.role} may read the reports but not send one. ` +
-          "Sending is for the AR team and the administrators.",
+        error: can(who.caller.role, "email-reports")
+          ? "Your login has not been given Reports & export. Ask an administrator."
+          : `A ${who.caller.role} may read the reports but not send one. ` +
+            "Sending is for the AR team and the administrators.",
       },
       { status: 403 },
     );

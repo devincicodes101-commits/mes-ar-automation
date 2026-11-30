@@ -4,11 +4,21 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { PageTabs, usePageTab } from "@/components/PageTabs";
 import AccessPage from "@/app/access/page";
 import { ROLE_LABEL, ROLE_SUMMARY, type Role } from "@/lib/auth";
-import { authHeader } from "@/lib/use-letter-edits";
+import { authHeader } from "@/lib/use-letter-wording";
 import { useDataset } from "@/lib/dataset";
 import { useToast } from "@/lib/session";
 import { formatDateTime } from "@/lib/format";
 import { managerDisplayName } from "@/lib/dispatch";
+import {
+  FULL_ACCESS,
+  accessForRole,
+  describeDorms,
+  describeTasks,
+  isNarrowedAccess,
+  isRestrictable,
+  type Access,
+} from "@/lib/access";
+import { AccessFields, accessIsComplete } from "@/components/AccessFields";
 import { Card, CardHeader, EmptyState, Modal, StatusBadge, TableSkeleton, Tag } from "@/components/ui";
 
 interface Login {
@@ -16,6 +26,8 @@ interface Login {
   name: string;
   role: Role | null;
   manager: string | null;
+  /** Dormitories and tasks (0029). Full for an administrator. */
+  access: Access;
   email: string | null;
   lastSignIn: string | null;
   off: boolean;
@@ -64,6 +76,10 @@ function Logins() {
   const [adding, setAdding] = useState(false);
   /* Whose password is being reset, if anybody's. */
   const [resetting, setResetting] = useState<Login | null>(null);
+  /* Whose dormitories and tasks are being changed, if anybody's. */
+  const [narrowing, setNarrowing] = useState<Login | null>(null);
+  /* False on a database without 0029: the choices cannot be saved there. */
+  const [accessStored, setAccessStored] = useState(true);
 
   /* The managers the report names, which is what an RM's login must match. */
   const ds = useDataset();
@@ -74,15 +90,29 @@ function Logins() {
         .sort((a, b) => managerDisplayName(a).localeCompare(managerDisplayName(b))),
     [ds.accounts],
   );
+  /* The dormitories in the report, and how many tenants each holds. */
+  const inReport = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const a of ds.accounts) m.set(a.property, (m.get(a.property) ?? 0) + 1);
+    return m;
+  }, [ds.accounts]);
 
   const load = useCallback(async () => {
     try {
       const r = await fetch("/api/users", { cache: "no-store", headers: await authHeader() });
-      const body = (await r.json()) as { ok?: boolean; users?: Login[]; error?: string; mayGrantSuperAdmin?: boolean };
+      const body = (await r.json()) as {
+        ok?: boolean;
+        users?: Login[];
+        error?: string;
+        mayGrantSuperAdmin?: boolean;
+        accessStored?: boolean;
+      };
       if (!r.ok || !body.ok) setError(body.error ?? `The server answered ${r.status}.`);
       else {
-        setUsers(body.users ?? []);
+        /* A server from before 0029 sends no access: read as everything. */
+        setUsers((body.users ?? []).map((u) => ({ ...u, access: u.access ?? FULL_ACCESS })));
         setMayGrantSuper(Boolean(body.mayGrantSuperAdmin));
+        setAccessStored(body.accessStored !== false);
         setError(null);
       }
     } catch (e) {
@@ -96,7 +126,7 @@ function Logins() {
 
   async function change(
     u: Login,
-    patch: Partial<{ role: Role; manager: string | null; off: boolean; password: string }>,
+    patch: Partial<{ role: Role; manager: string | null; off: boolean; password: string; access: Access }>,
     said: string,
   ): Promise<boolean> {
     setBusy(u.id);
@@ -159,8 +189,17 @@ function Logins() {
                     <p className="mt-0.5 break-all text-xs text-ink-secondary">{u.email ?? "-"}</p>
                     <p className="mt-0.5 text-[11px] text-ink-muted">
                       {u.lastSignIn ? `Last signed in ${formatDateTime(u.lastSignIn)}` : "Never signed in"}
-                      {u.role ? ` · ${ROLE_SUMMARY[u.role]}` : ""}
+                      {u.role && !isNarrowedAccess(u.role, u.access) ? ` · ${ROLE_SUMMARY[u.role]}` : ""}
                     </p>
+                    {/* What this login was narrowed to, said on the row, so
+                        nobody has to open the editor to find out why a
+                        colleague sees fewer tenants. */}
+                    {u.role && isNarrowedAccess(u.role, u.access) ? (
+                      <p className="mt-1 flex flex-wrap gap-1.5">
+                        <Tag>{describeDorms(u.access)}</Tag>
+                        <Tag>{describeTasks(u.access)}</Tag>
+                      </p>
+                    ) : null}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <select
@@ -201,6 +240,18 @@ function Logins() {
                         ))}
                       </select>
                     ) : null}
+                    {/* Dormitories and tasks: only for the roles that can be
+                        narrowed, and never your own. */}
+                    {u.role && isRestrictable(u.role) && !u.you ? (
+                      <button
+                        type="button"
+                        disabled={busy === u.id || u.off}
+                        onClick={() => setNarrowing(u)}
+                        className="rounded border border-line-hair px-3 py-1.5 text-xs text-ink-secondary hover:border-line-strong hover:text-ink disabled:opacity-60"
+                      >
+                        Dormitories &amp; tasks
+                      </button>
+                    ) : null}
                     {/* Anybody's but a super admin's, unless you are one. */}
                     {u.role !== "super-admin" || mayGrantSuper ? (
                       <button
@@ -232,6 +283,26 @@ function Logins() {
         )}
       </Card>
 
+      {narrowing && narrowing.role ? (
+        <EditAccess
+          login={narrowing}
+          role={narrowing.role}
+          inReport={inReport}
+          stored={accessStored}
+          busy={busy === narrowing.id}
+          onClose={() => setNarrowing(null)}
+          onSave={async (access) => {
+            const ok = await change(
+              narrowing,
+              { access },
+              isNarrowedAccess(narrowing.role, access)
+                ? `${narrowing.name}: ${describeDorms(access)} · ${describeTasks(access)}`
+                : `${narrowing.name} can now see and do everything their role allows`,
+            );
+            if (ok) setNarrowing(null);
+          }}
+        />
+      ) : null}
       {resetting ? (
         <ResetPassword
           login={resetting}
@@ -251,6 +322,8 @@ function Logins() {
         <AddLogin
           roles={roles}
           managers={managers}
+          inReport={inReport}
+          accessStored={accessStored}
           onClose={() => setAdding(false)}
           onAdded={async (name) => {
             notify(`Login created for ${name}`, "Give them the first password; they can sign in straight away.");
@@ -265,11 +338,15 @@ function Logins() {
 function AddLogin({
   roles,
   managers,
+  inReport,
+  accessStored,
   onClose,
   onAdded,
 }: {
   roles: Role[];
   managers: string[];
+  inReport: Map<string, number>;
+  accessStored: boolean;
   onClose: () => void;
   onAdded: (name: string) => Promise<void>;
 }) {
@@ -277,6 +354,9 @@ function AddLogin({
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<Role>("CSD");
   const [manager, setManager] = useState(managers[0] ?? "");
+  /* Everything, until somebody narrows it. Re-fitted when the role changes,
+     so a task the new role cannot do is not left ticked. */
+  const [access, setAccess] = useState<Access>(FULL_ACCESS);
   const [password, setPassword] = useState(() => makePassword());
   const [problem, setProblem] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -288,7 +368,16 @@ function AddLogin({
       const r = await fetch("/api/users", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...(await authHeader()) },
-        body: JSON.stringify({ name, email, role, manager: role === "RM" ? manager : null, password }),
+        body: JSON.stringify({
+          name,
+          email,
+          role,
+          manager: role === "RM" ? manager : null,
+          password,
+          /* Sent only when narrowed, so a database without 0029 can still
+             create an ordinary login. */
+          ...(isNarrowedAccess(role, access) ? { access } : {}),
+        }),
       });
       const body = (await r.json()) as { ok?: boolean; error?: string };
       if (!r.ok || !body.ok) {
@@ -304,7 +393,13 @@ function AddLogin({
     }
   }
 
-  const ready = name.trim() && /@/.test(email) && password.length >= 10 && (role !== "RM" || manager);
+  const ready =
+    name.trim() &&
+    /@/.test(email) &&
+    password.length >= 10 &&
+    (role !== "RM" || manager) &&
+    accessIsComplete(access) &&
+    (accessStored || !isNarrowedAccess(role, access));
   const input = "w-full rounded-md border bg-surface px-3 py-2 text-sm text-ink";
 
   return (
@@ -328,7 +423,15 @@ function AddLogin({
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block">
               <span className="mb-1.5 block text-xs font-medium text-ink-secondary">Role</span>
-              <select value={role} onChange={(e) => setRole(e.target.value as Role)} className={input}>
+              <select
+                value={role}
+                onChange={(e) => {
+                  const next = e.target.value as Role;
+                  setRole(next);
+                  setAccess((a) => accessForRole(a, next));
+                }}
+                className={input}
+              >
                 {roles.map((r) => (
                   <option key={r} value={r}>
                     {ROLE_LABEL[r]}
@@ -350,6 +453,15 @@ function AddLogin({
             ) : null}
           </div>
           <p className="-mt-2 text-[11px] text-ink-muted">{ROLE_SUMMARY[role]}</p>
+          {isRestrictable(role) ? (
+            accessStored ? (
+              <AccessFields role={role} value={access} onChange={setAccess} inReport={inReport} />
+            ) : (
+              <p className="text-[11px] text-ink-muted">
+                Dormitories and tasks can be narrowed once the database has 0029_user_access.sql applied.
+              </p>
+            )
+          ) : null}
           <label className="block">
             <span className="mb-1.5 block text-xs font-medium text-ink-secondary">First password</span>
             <span className="flex gap-2">
@@ -387,6 +499,71 @@ function AddLogin({
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * Which dormitories and tasks one login has (November). An administrator
+ * narrows an officer to the dormitories they look after and the parts of the
+ * month they do; the role stays the ceiling. Saved on its own, so changing it
+ * never touches the role, and written to the Activity Log.
+ */
+function EditAccess({
+  login,
+  role,
+  inReport,
+  stored,
+  busy,
+  onClose,
+  onSave,
+}: {
+  login: Login;
+  role: Role;
+  inReport: Map<string, number>;
+  /** False on a database without 0029. */
+  stored: boolean;
+  busy: boolean;
+  onClose: () => void;
+  onSave: (access: Access) => Promise<void>;
+}) {
+  const [access, setAccess] = useState<Access>(login.access);
+  const changed = JSON.stringify(access) !== JSON.stringify(login.access);
+  return (
+    <Modal title={`Dormitories and tasks for ${login.name}`} onClose={onClose}>
+      {stored ? (
+        <AccessFields role={role} value={access} onChange={setAccess} inReport={inReport} />
+      ) : (
+        <p className="text-xs leading-relaxed text-ink-secondary">
+          This database does not have 0029_user_access.sql applied yet, so dormitories and tasks cannot be
+          saved. Every login sees and does everything its role allows until it is.
+        </p>
+      )}
+      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line-hair pt-4">
+        <button
+          type="button"
+          disabled={!stored || busy || !changed || !accessIsComplete(access)}
+          onClick={() => void onSave(access)}
+          className="rounded-md border border-accent bg-accent px-4 py-2 text-sm font-medium text-accent-ink disabled:opacity-60"
+        >
+          {busy ? "Saving..." : "Save"}
+        </button>
+        <button
+          type="button"
+          onClick={onClose}
+          className="rounded border border-line-hair px-4 py-2 text-sm text-ink-secondary hover:border-line-strong hover:text-ink"
+        >
+          Cancel
+        </button>
+        {/* Only where saving can happen: beside a disabled Save it read as a
+            promise the screen could not keep. */}
+        {stored ? (
+          <p className="text-[11px] text-ink-muted">
+            Applies at once to what the system sends them; if they are signed in, their menu catches up when
+            they refresh. Recorded in the Activity Log.
+          </p>
+        ) : null}
+      </div>
+    </Modal>
   );
 }
 

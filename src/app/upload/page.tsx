@@ -68,7 +68,10 @@ function useKept<T>(key: string, initial: T | (() => T)) {
 }
 
 export default function UploadPage() {
-  const { canAct } = useSession();
+  /* Upload reports: the role, and since 0029 the task. It rode on canAct,
+     the reminder permission, which an officer given only reminders holds. */
+  const { can } = useSession();
+  const canAct = can("upload-reports");
   const { notify } = useToast();
   const ds = useDataset();
   const [phase, setPhase] = useKept<Phase>("phase", "idle");

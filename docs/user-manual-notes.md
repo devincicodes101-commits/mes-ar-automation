@@ -14,6 +14,10 @@ in the user manual, under the page it describes.
   changed in Settings, Reminder timing, and the 9am run uses the saved numbers.
 - Any reminder can be sent early, by hand, from Reminder Emails. The 9am run
   sees it and does not send the same letter again for that bill.
+- An administrator can set a minimum (Settings, Reminder timing, "Do not send
+  a reminder for less than"). A reminder for less is not sent, by the 9am run
+  or from Reminder Emails. It is measured against what the reminder asks for,
+  or, if chosen, against everything the tenant owes. 0 means no minimum.
 - On the 16th, the 9am run raises the late payment fee (S$100) on anything
   unpaid 14 days past its due date. Tenants on GIRO are left out.
 - A tenant who is missing from a newer AR report is treated as having paid in
@@ -50,6 +54,18 @@ in the user manual, under the page it describes.
 - The tabs are First reminder, Final notice, Sent, and All tenants. All tenants
   lists every tenant with the date each letter is due and what has been sent;
   click a "where they stand" filter to narrow it.
+- On Sent, each letter says which billing month it chased and the bill date,
+  e.g. "October 2026 billing · bill of 15 Oct 2026". The billing month is the
+  month of the bill, not the day the letter went: October's bill reminded in
+  November is October's. Pick a month in the "All billing months" box to see
+  only that month's letters; First reminder and Final notice narrow it further.
+  "No billing month" holds promise confirmations and the earliest letters,
+  which did not record their bill dates.
+- Somebody given only one of the two reminders sees only that tab, and on
+  Send By Hand can write only that letter.
+- When a minimum is set, a line above the list says how many letters due today
+  are under it and are not sent. On All tenants they are marked "Under the
+  minimum, not emailed".
 - Tenants with no email address cannot be sent a reminder. A line above the
   list says how many there are and links to Send By Hand. They also stay on the
   Call List. Add an address on Outstanding Balances and they join the next send.
@@ -59,11 +75,14 @@ in the user manual, under the page it describes.
   Address column, and upload it as a contact list on Upload Reports. Those
   tenants then get their reminders automatically.
 
-## Editing a letter
+## Changing the wording of the letters
 
-- To change what one tenant's automatic letter says, press Edit letter beside
-  them on Reminder Emails (either the letter tab or All tenants). The 9am run sends the saved wording
-  to that tenant for that bill; everyone else gets the standard letter.
+- The first reminder and the final notice are changed in one place: Settings,
+  Email wording, which has a section for each. Saving there changes the letter
+  for every tenant: the 9am run sends it, and so does any reminder sent by
+  hand from Reminder Emails. Only an admin or super admin can save.
+- Each section has a preview, Undo changes, and Restore MES's standard
+  wording. There is no per-tenant version of a letter.
 
 ## Call List
 
@@ -168,3 +187,19 @@ in the user manual, under the page it describes.
   Activity Log.
 - Access lists exactly what each role may do, read from the same rules the
   system enforces.
+- Dormitories & tasks (on each login) narrows one person further than their
+  role. Dormitories: all of them, or only the ones ticked; they then see and
+  work on tenants in those dormitories only. Tasks: everything the role allows,
+  or only the ones ticked (Upload reports, First reminder, Final notice, Calls,
+  Payment promises, Late payment fees, Reports & export). Nothing ticked means
+  they can look but not act.
+- A role is the most a login can do: a relationship manager can only be given
+  Calls and Payment promises, Management only Reports & export. Admins and
+  super admins always see every dormitory and do every task.
+- A promise taken on a call can be recorded by anyone given Calls; a promise
+  from an email reply needs Payment promises.
+- The 9am run is not narrowed: it still sends every reminder that falls due.
+  These choices decide what each person sees and does by hand.
+- Each change is in the Activity Log. It applies at once to what the system
+  sends that person; if they are signed in, their menu catches up when they
+  refresh.

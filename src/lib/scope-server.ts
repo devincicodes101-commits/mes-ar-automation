@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Caller } from "./api-auth.ts";
 import { can } from "./auth.ts";
+import { seesDorm } from "./access.ts";
 import type { Account } from "./types.ts";
 
 /**
@@ -41,11 +42,27 @@ import type { Account } from "./types.ts";
  * to everybody would mean a manager reading a book they were never given.
  */
 
+/*
+ * ---------------------------------------------------------------------------
+ * And by dormitory, for anybody an administrator narrowed (0029)
+ *
+ * The same question asked of a second key. An officer given JPD1 and JPD2 sees
+ * the tenants in those two and nobody else, and an RM given one dormitory sees
+ * their own tenants in it. Administrators are never narrowed: Caller.access is
+ * already full for them, worked out in identify().
+ */
+
 export function isNarrowed(caller: Caller): boolean {
-  return caller.role === "RM";
+  return caller.role === "RM" || caller.access.dorms !== null;
 }
 
-/** The tenants an RM may see, or null when they may see all of them. */
+/** Whether this caller sees a tenant with this manager, in this dormitory. */
+function sees(caller: Caller, rmKey: string | null | undefined, property: string | null | undefined): boolean {
+  if (caller.role === "RM" && (!caller.rmKey || rmKey !== caller.rmKey)) return false;
+  return seesDorm(caller.role, caller.access, property);
+}
+
+/** The tenants this caller may see, or null when they may see all of them. */
 export async function visibleTenantIds(
   db: SupabaseClient,
   caller: Caller,
@@ -57,21 +74,38 @@ export async function visibleTenantIds(
    * in 0001 forbids the state, and if it ever occurred, the safe reading is
    * that they have been given no book yet.
    */
-  if (!caller.rmKey) return { ok: true, ids: new Set() };
+  if (caller.role === "RM" && !caller.rmKey) return { ok: true, ids: new Set() };
 
-  const { data, error } = await db
-    .from("tenants")
-    .select("id")
-    .eq("rm_key", caller.rmKey);
-
-  if (error) {
-    return {
-      ok: false,
-      error: `Could not work out which tenants this manager may see: ${error.message}`,
+  /*
+   * Read in pages. A manager's book is a few dozen tenants, but a dormitory
+   * can be hundreds, and PostgREST stops at a thousand rows without saying so
+   * (see the note in activity/route.ts). A short list here would read as
+   * tenants this caller may not see.
+   */
+  const PAGE = 1000;
+  const ids = new Set<string>();
+  for (let from = 0; ; from += PAGE) {
+    /* Typed loosely for the reason activity/route.ts gives: a faithful
+       supabase-js builder type is too deep for the compiler here. */
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    let query: any = db.from("tenants").select("id");
+    if (caller.role === "RM") query = query.eq("rm_key", caller.rmKey);
+    if (caller.access.dorms !== null) query = query.in("property_code", caller.access.dorms);
+    const { data, error } = (await query.order("id").range(from, from + PAGE - 1)) as {
+      data: { id: string }[] | null;
+      error: { message: string } | null;
     };
+    if (error) {
+      return {
+        ok: false,
+        error: `Could not work out which tenants this login may see: ${error.message}`,
+      };
+    }
+    for (const r of data ?? []) ids.add(r.id);
+    if ((data ?? []).length < PAGE) break;
   }
 
-  return { ok: true, ids: new Set((data ?? []).map((r) => r.id as string)) };
+  return { ok: true, ids };
 }
 
 /**
@@ -90,9 +124,8 @@ export function narrowReport<
 >(report: T, caller: Caller): T {
   if (!isNarrowed(caller)) return report;
 
-  const key = caller.rmKey;
-  const mine = report.accounts.filter(
-    (a) => key !== null && (a as Account & { rm?: string }).rm === key,
+  const mine = report.accounts.filter((a) =>
+    sees(caller, (a as Account & { rm?: string }).rm ?? null, a.property),
   );
 
   /* Matched on both, because a company renting at two dormitories is two
@@ -107,6 +140,18 @@ export function narrowReport<
       pairs.has(`${i.customerCode ?? ""}|${i.property ?? ""}`),
     ),
   };
+}
+
+/**
+ * The accounts alone, for a route that has no invoices to go with them:
+ * What Changed compares two reports' balances.
+ */
+export function narrowAccounts<A extends Pick<Account, "property"> & { rm?: string | null }>(
+  accounts: A[],
+  caller: Caller,
+): A[] {
+  if (!isNarrowed(caller)) return accounts;
+  return accounts.filter((a) => sees(caller, a.rm ?? null, a.property));
 }
 
 /**
@@ -131,7 +176,7 @@ export async function ownsTenant(
 
   const { data, error } = await db
     .from("tenants")
-    .select("rm_key")
+    .select("rm_key, property_code")
     .eq("id", tenantId)
     .maybeSingle();
 
@@ -141,10 +186,37 @@ export async function ownsTenant(
   /*
    * A tenant that does not exist and one belonging to somebody else get the
    * same answer. The difference is only useful to somebody guessing which
-   * tenant ids are real.
+   * tenant ids are real. "Somebody else" is another manager's tenant, or one
+   * in a dormitory this caller was not given.
    */
-  if (!data || data.rm_key !== caller.rmKey) {
+  if (!data || !sees(caller, data.rm_key as string | null, data.property_code as string | null)) {
     return { ok: false, error: "That tenant is not on your list." };
+  }
+  return { ok: true };
+}
+
+/**
+ * ownsTenant() for many tenants at once, for a route that writes to several:
+ * the letters in one send. One query, and every id checked, so a batch with
+ * one tenant from the wrong dormitory is refused before anything goes.
+ */
+export async function ownsTenants(
+  db: SupabaseClient,
+  caller: Caller,
+  tenantIds: readonly string[],
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (!isNarrowed(caller)) return { ok: true };
+  const visible = await visibleTenantIds(db, caller);
+  if (!visible.ok) return visible;
+  const outside = tenantIds.filter((id) => !visible.ids?.has(id));
+  if (outside.length > 0) {
+    return {
+      ok: false,
+      error:
+        outside.length === 1
+          ? "One of these tenants is not on your list, so nothing was sent."
+          : `${outside.length} of these tenants are not on your list, so nothing was sent.`,
+    };
   }
   return { ok: true };
 }

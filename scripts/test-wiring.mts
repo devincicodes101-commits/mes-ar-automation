@@ -155,9 +155,13 @@ section("Nothing renders without a session");
 const shell = read(path.join(HERE, "..", "src", "components", "Shell.tsx"));
 check("the shell checks for a session", shell.includes("if (!session) return null;"), true);
 check("it redirects when there is none", shell.includes('router.replace("/login")'), true);
-check("it checks the route against the role", shell.includes("canOpen(role, pathname)"), true);
-check("and the nav only offers what the role can open",
-  shell.includes("canOpen(role, n.href)"), true);
+/* Since 0029 the gate is the role narrowed by the login's tasks: mayOpen()
+   from the session, which is canOpen() with the tasks applied. */
+check("it checks the route against the role and the login's tasks", shell.includes("mayOpen(pathname)"), true);
+check("and the nav only offers what this login can open",
+  shell.includes("mayOpen(n.href)"), true);
+check("and no screen asks the bare role any more",
+  /canOpen\(role,/.test(shell), false);
 
 /* ====================================== sending stays simulated */
 
@@ -210,8 +214,12 @@ check("the dry run asks whether addresses may be shown",
 const REPORTS = read("src/app/reports/page.tsx");
 check("downloading a report asks the reports permission",
       /disabled=\{!can\("generate-reports"\)\}/.test(REPORTS), true);
-check("and emailing one still asks the reminder permission",
-      /disabled=\{!canAct\}/.test(REPORTS), true);
+/* Emailing one is email-reports. It rode on canAct, the reminder permission,
+   which held the same roles until 0029 split the tasks: then an officer given
+   only the first reminder could email every report. */
+check("and emailing one asks the reports permission, not the reminder one",
+      REPORTS.includes('const mayEmail = can("email-reports")') &&
+        /disabled=\{!mayEmail\}/.test(REPORTS) && !/disabled=\{!canAct/.test(REPORTS), true);
 
 /* --------------------------------- a described column is not a built one ---
  * Risk Exposure sat in the manager report for weeks as a column with a label,
@@ -743,7 +751,17 @@ check("the App Password is never logged",
       /console\.(log|warn|error)\([^)]*appPassword/.test(GMAIL + MAIL), false);
 
 // Sending is at least as consequential as replacing a month's figures.
-check("only the roles that may upload may send", SEND.includes("mayUpload(who.caller)"), true);
+/* The roles that may send reminders, which are the roles that may upload,
+   and since 0029 only the letters and dormitories that login was given -
+   checked for every letter before any of them goes. */
+check("only the roles that may send reminders may send",
+      SEND.includes('can(who.caller.role, "send-reminders")'), true);
+check("each letter is checked against the login's tasks before any goes",
+      SEND.includes("letters.find((l) => !callerMaySend(who.caller, l.templateId ?? null))"), true);
+check("and against the login's dormitories",
+      SEND.includes("await ownsTenants(db, who.caller, letters.map((l) => l.tenantId))"), true);
+check("both before the first send",
+      SEND.indexOf("ownsTenants(db, who.caller") < SEND.indexOf("for (const letter of letters)"), true);
 check("a real send is recorded as real",
       SEND.includes("was_simulated: false"), true);
 check("and a send that could not be recorded says so rather than passing quietly",
@@ -757,21 +775,29 @@ check("and a send that could not be recorded says so rather than passing quietly
 check("letters go one at a time", /for \(const letter of letters\)/.test(SEND), true);
 
 /*
- * A letter an officer edited and saved is what the automatic run sends. The
- * run reads the saved edits and renders them the same way as the standard
- * letter, and says on the schedule when it used one.
+ * The wording saved on Settings is what the automatic run sends, to every
+ * tenant. There is no per-tenant edit left for it to read.
  */
 const CRON_SRC = read("src/app/api/cron/route.ts");
-check("the 9am run reads the letters officers edited",
-      CRON_SRC.includes("loadLetterEdits(db)") && CRON_SRC.includes("renderEdited(saved, context)"), true);
-check("and finds them by bill, letter and tenant, as it names every letter",
-      CRON_SRC.includes("editKey(id, plannedLetter.stage, plannedLetter.billedOn)"), true);
-check("and says on the schedule when it used one",
-      CRON_SRC.includes("used a saved edit for"), true);
-check("saving an edit is limited to the roles that may send",
-      read("src/app/api/letter-edits/route.ts").includes("mayUpload(who.caller)"), true);
+check("the 9am run reads the wording saved on Settings",
+      CRON_SRC.includes("readLetterWording(db)") && CRON_SRC.includes("renderWording(plannedLetter.stage, wording[plannedLetter.stage], context)"), true);
+check("and no longer reads per-tenant letter edits", CRON_SRC.includes("letter_edits") || CRON_SRC.includes("loadLetterEdits"), false);
+const WORDING_ROUTE = read("src/app/api/settings/wording/route.ts");
+check("changing the wording is limited to the roles that may edit it",
+      WORDING_ROUTE.includes('can(who.caller.role, "edit-templates")'), true);
 check("and is written to the audit log",
-      read("src/app/api/letter-edits/route.ts").includes('action: "letter.edit"'), true);
+      read("src/lib/letter-wording-server.ts").includes('action: "settings.letter_wording"'), true);
+check("a reminder sent by hand uses the same saved wording",
+      read("src/app/reminders/page.tsx").includes('letterWording.wording["first-reminder"]'), true);
+const COMPOSER = read("src/components/HandComposer.tsx");
+check("a letter written by hand starts in the saved wording",
+      COMPOSER.includes("renderWording(s, wording[s]"), true);
+check("and is sent through the server, counted as that reminder for the tenant's bills",
+      COMPOSER.includes("sendLetters([") && COMPOSER.includes('"final-21st" : "reminder-7th"') && COMPOSER.includes("billedOn: bills.map"), true);
+check("the By hand tab offers it",
+      read("src/app/no-email/page.tsx").includes("<HandComposer"), true);
+check("Settings shows the Email wording tab",
+      read("src/app/settings/page.tsx").includes('{ key: "wording", label: "Email wording" }'), true);
 
 /* ---------------------------------------------- what changed ------------ */
 
@@ -1761,7 +1787,12 @@ check("and no longer says narrowing is not done yet",
       DATASET_ROUTE.includes("is not done yet"), false);
 check("the activity route narrows in the query, not after it",
       ACTIVITY_CODE.includes("visibleTenantIds(db, who.caller)") &&
-        ACTIVITY_CODE.includes('q.in("tenant_id"'), true);
+        ACTIVITY_CODE.includes('out.in("tenant_id"'), true);
+/* A dormitory can hold hundreds of tenants, too many ids for a URL, so it is
+   filtered through the tenant each row belongs to (0029). */
+check("and by dormitory through the tenant, inside the query",
+      ACTIVITY_CODE.includes('out.in("tenants.property_code", dorms)') &&
+        ACTIVITY_CODE.includes('"tenants!inner(company_name,property_code)"'), true);
 /* The screens have always refused an RM the Calls screen and Management every
    write. This route refused nobody: any signed-in account could POST a call,
    a promise, a letter into a tenant history or a $100 fee. A permission that
@@ -1861,11 +1892,13 @@ check("and no longer on canAct",
 check("recording a promise gates on recording a promise",
       code(path.join(APP, "promises", "page.tsx")).includes('can("record-promises")'), true);
 check("but sending its confirmation still needs the sending permission",
-      code(path.join(APP, "promises", "page.tsx")).includes("canAct ? ("), true);
+      code(path.join(APP, "promises", "page.tsx")).includes('const mayConfirm = maySend("promise-confirmation")') &&
+        code(path.join(APP, "promises", "page.tsx")).includes("mayConfirm ? ("), true);
 check("a write is checked against the tenant being theirs",
       ACTIVITY_CODE.includes("await ownsTenant(db, who.caller, subject)"), true);
 check("a missing tenant and somebody else's give the same answer",
-      code(path.join(LIB, "scope-server.ts")).includes('if (!data || data.rm_key !== caller.rmKey)'), true);
+      code(path.join(LIB, "scope-server.ts")).includes(
+        "if (!data || !sees(caller, data.rm_key as string | null, data.property_code as string | null))"), true);
 check("and each kind names the capability it needs",
       ACTIVITY_CODE.includes('call: "log-calls"') &&
         ACTIVITY_CODE.includes('"late-fee": "raise-late-fees"'), true);
@@ -1907,14 +1940,16 @@ check("a failed lookup stops the read rather than returning everything",
 check("only a relationship manager is narrowed",
       SCOPE.includes('caller.role === "RM"'), true);
 check("an RM with no key is given nothing, not everything",
-      SCOPE.includes("if (!caller.rmKey) return { ok: true, ids: new Set() }"), true);
+      SCOPE.includes('if (caller.role === "RM" && !caller.rmKey) return { ok: true, ids: new Set() }'), true);
 check("invoices are matched on code AND property, so two dormitories stay apart",
       SCOPE.includes("`${a.customerCode}|${a.property}`"), true);
 
 check("sending a report is a real route",
       REPORT_ROUTE.includes("await send(db, who.caller.userId"), true);
-check("it refuses anybody who may not upload",
-      REPORT_ROUTE.includes("mayUpload(who.caller)"), true);
+/* email-reports: the same three roles that may upload, and since 0029 only a
+   login given Reports & export. */
+check("it refuses anybody who may not email reports",
+      REPORT_ROUTE.includes('if (!callerCan(who.caller, "email-reports"))'), true);
 check("the workbook goes with it",
       REPORT_ROUTE.includes('Buffer.from(body.workbook, "base64")'), true);
 check("and the mail gate still applies, because it goes through send()",
@@ -2074,7 +2109,13 @@ const REM_W = code("src/app/reminders/page.tsx");
 const SHELL_N = code("src/components/Shell.tsx");
 
 check("the reminders screen shows one part at a time",
-      REM_W.includes('usePageTab(["first", "final", "sent", "all", "byhand"] as const, "first")'), true);
+      REM_W.includes("const [view, setView] = usePageTab<View>(views, views[0]!)") &&
+        REM_W.includes('"sent",\n    "all",\n    "byhand",'), true);
+/* MES split the reminders between officers (0029): each tab only for a login
+   given that letter. */
+check("and each reminder's tab only for a login given that letter",
+      REM_W.includes('...(mayFirst ? (["first"] as const) : [])') &&
+        REM_W.includes('...(mayFinal ? (["final"] as const) : [])'), true);
 check("with a tab for each",
       REM_W.includes('"First reminder"') && REM_W.includes('"Final notice"') &&
         REM_W.includes('"Sent"') && REM_W.includes('"All tenants"'), true);
@@ -2419,5 +2460,96 @@ check("the fee screen names the bills each fee is for, and marks ad hoc ones",
       LATEFEES_SCREEN.includes("<BilledOn bills={l.feeBills} regularDay={rules.regularBillingDay} />") &&
         LATEFEES_SCREEN.includes("function BilledOn(") &&
         LATEFEES_SCREEN.includes('isAdHoc(b.billedOn, regularDay) ? <Tag>Ad hoc</Tag> : null'), true);
+
+/* =========================== each login's dormitories and tasks (0029) ---
+ * MES share the work between officers: an administrator decides which
+ * dormitories each login sees and which tasks it may do. The rules are
+ * tested in test-access.mts and, in the database, test-access-rls.mjs; these
+ * check every door is wired to them, because a rule a route does not ask is
+ * a rule that is not there.
+ */
+section("Each login's dormitories and tasks reach every door");
+
+const API_AUTH = code(path.join(LIB, "api-auth.ts"));
+check("the caller's access is read from the profile, never the request",
+      API_AUTH.includes('read("role, rm_key, dorms, tasks")') &&
+        API_AUTH.includes("access: effectiveAccess(role, accessFromRow(row))"), true);
+check("and a database without 0029 still signs everybody in",
+      API_AUTH.includes('profile = await read("role, rm_key")'), true);
+check("so does the browser's sign-in",
+      code(path.join(LIB, "supabase-auth.ts")).includes("PROFILE_COLUMNS_BEFORE_0029"), true);
+check("upload asks for the Upload task as well as the role",
+      API_AUTH.includes('MAY_UPLOAD.includes(caller.role) && callerHasTask(caller, "upload")'), true);
+
+const SESSION_CODE = code(path.join(LIB, "session.tsx"));
+check("the screens' can() is the role narrowed by the login's tasks",
+      SESSION_CODE.includes("can: (c: Capability) => allows(role, access, c)"), true);
+check("and scope() narrows by dormitory as well as by manager",
+      SESSION_CODE.includes("mine.filter((a) => seesDorm(role, access, a.property))"), true);
+
+const ACT = code(path.join(APP, "api", "activity", "route.ts"));
+check("a call, promise, letter or fee is checked against the login's tasks",
+      ACT.includes("callerCan(who.caller, needed)"), true);
+check("a letter is checked against which letter it is",
+      ACT.includes("if (!callerMaySend(who.caller, templateId))"), true);
+check("a promise a call made goes with the call",
+      ACT.includes('fromCall && can(who.caller.role, needed) && callerCan(who.caller, "log-calls")'), true);
+
+check("What Changed narrows to the caller's tenants before comparing",
+      code(path.join(APP, "api", "movement", "route.ts")).includes("narrowAccounts(older.report.accounts, who.caller)"), true);
+
+const USERS_ROUTE = code(path.join(APP, "api", "users", "route.ts"));
+check("access is checked against the role before it is saved",
+      USERS_ROUTE.includes("cleanAccess(body.access, theirRole!)") &&
+        USERS_ROUTE.includes("cleanAccess(body.access ?? null, role)"), true);
+check("an administrator is never narrowed",
+      USERS_ROUTE.includes("if (!isRestrictable(theirRole))"), true);
+check("and every change is in the audit trail",
+      USERS_ROUTE.includes('action: "user.access"'), true);
+check("a role change keeps what the new role can do",
+      USERS_ROUTE.includes("accessForRole(theirAccess, role)"), true);
+
+check("User Management edits dormitories and tasks",
+      code(path.join(APP, "users", "page.tsx")).includes("<EditAccess") &&
+        code(path.join(APP, "users", "page.tsx")).includes("<AccessFields role={role} value={access}"), true);
+
+/* Screens that rode on canAct, the reminder permission, which every one of
+   these roles held until the tasks were split. */
+check("Upload asks the upload permission", code(path.join(APP, "upload", "page.tsx")).includes('const canAct = can("upload-reports")'), true);
+check("Late fees asks the fee permission", code(path.join(APP, "late-fees", "page.tsx")).includes('const mayRaise = can("raise-late-fees")'), true);
+check("Send By Hand offers only the letters this login may send",
+      code(path.join(APP, "no-email", "page.tsx")).includes("if (!stages.includes(l.stage)) continue;") &&
+        code(path.join(APP, "no-email", "page.tsx")).includes("stages={stages}"), true);
+
+const MIG = read(path.join(HERE, "..", "supabase", "migrations", "0029_user_access.sql"));
+check("0029 adds the two columns", MIG.includes("add column if not exists dorms text[]") &&
+      MIG.includes("add column if not exists tasks text[]"), true);
+check("and rebuilds the write policies, which as FOR ALL also granted reading",
+      MIG.includes("drop policy if exists %I on %I', w.prefix || '_write'") &&
+        MIG.includes("for insert with check"), true);
+check("every tenant table's read checks the dormitory",
+      ["tenants_read", "snapshots_read", "invoices_read", "giro_read", "calls_read", "promises_read",
+        "late_fees_read", "emails_read", "contacts_read"].every((p) => MIG.includes(`create policy ${p}`)), true);
+
+/* =================================================== the reminder minimum ---
+ * "Allow min AR limit for reminder alerts, e.g. $1,000, set by the
+ * administrator." One setting, read by the 9am run and the screens from the
+ * same place, decided by the same function.
+ */
+section("The reminder minimum is one setting, used everywhere a reminder is decided");
+
+const RT = code(path.join(LIB, "reminder-timing.ts"));
+check("lettersToWrite holds back a letter under the minimum",
+      RT.includes("if (underMinimum(l.amount, balance, w))") && RT.includes('reason: "minimum"'), true);
+check("the stored window carries it", code(path.join(LIB, "reminder-window.ts")).includes("minAmount: v.minAmount === undefined"), true);
+check("Settings sends it, the route checks it",
+      code(path.join(APP, "settings", "page.tsx")).includes("minAmount: Number(shownMin)") &&
+        code(path.join(APP, "api", "settings", "reminders", "route.ts")).includes("minAmount > MAX_MIN_AMOUNT"), true);
+check("the 9am run decides with the stored window, minimum and all",
+      code(path.join(APP, "api", "cron", "route.ts")).includes("const decided = lettersToWrite(due, sent.letters, days)"), true);
+check("Reminder Emails says how many were held by it",
+      code(path.join(APP, "reminders", "page.tsx")).includes('underMinimum: decided.held.filter((h) => h.reason === "minimum")'), true);
+check("and All tenants marks them",
+      code(path.join(HERE, "..", "src", "components", "ChaseTimeline.tsx")).includes("underMinimum(bill.amount, a.total, window)"), true);
 
 process.exit(failures === 0 ? 0 : 1);

@@ -1,8 +1,17 @@
 import "server-only";
 
 import { serverSupabase } from "./supabase-server";
-import type { Role } from "./auth";
+import type { Capability, Role } from "./auth";
 import { ROLE_FROM_DB } from "./roles";
+import {
+  type Access,
+  type Task,
+  accessFromRow,
+  allows,
+  effectiveAccess,
+  hasTask,
+  maySendTemplate,
+} from "./access";
 
 /**
  * Who is asking an API route.
@@ -29,6 +38,11 @@ export interface Caller {
   role: Role;
   /** Which manager's book they see. Null for everyone but an RM. */
   rmKey: string | null;
+  /**
+   * Dormitories and tasks this login was narrowed to, read from the profile
+   * here and never from the request. Full access for an administrator.
+   */
+  access: Access;
 }
 
 export type CallerResult =
@@ -70,11 +84,19 @@ export async function identify(request: Request): Promise<CallerResult> {
     };
   }
 
-  const profile = await db
-    .from("profiles")
-    .select("role, rm_key")
-    .eq("id", data.user.id)
-    .maybeSingle();
+  /*
+   * dorms and tasks arrived in 0029. Asked for, and asked again without them
+   * if this database does not have them yet: a route that could not read its
+   * caller's profile would refuse every signed-in person, which is a heavy
+   * price for a migration not yet run. Without the columns nothing can have
+   * been narrowed, so full access is what is true.
+   */
+  const read = (columns: string) =>
+    db.from("profiles").select(columns).eq("id", data.user.id).maybeSingle();
+  let profile = await read("role, rm_key, dorms, tasks");
+  if (profile.error && /dorms|tasks/.test(profile.error.message) && /column|schema cache/i.test(profile.error.message)) {
+    profile = await read("role, rm_key");
+  }
 
   if (profile.error || !profile.data) {
     return {
@@ -86,12 +108,13 @@ export async function identify(request: Request): Promise<CallerResult> {
     };
   }
 
-  const role = ROLE_FROM_DB[profile.data.role as string];
+  const row = profile.data as unknown as Record<string, unknown>;
+  const role = ROLE_FROM_DB[row.role as string];
   if (!role) {
     return {
       ok: false,
       status: 403,
-      error: `That account holds a role this build does not know: ${profile.data.role}.`,
+      error: `That account holds a role this build does not know: ${String(row.role)}.`,
     };
   }
 
@@ -101,9 +124,27 @@ export async function identify(request: Request): Promise<CallerResult> {
       userId: data.user.id,
       email: data.user.email ?? null,
       role,
-      rmKey: (profile.data.rm_key as string | null) ?? null,
+      rmKey: (row.rm_key as string | null) ?? null,
+      access: effectiveAccess(role, accessFromRow(row)),
     },
   };
+}
+
+/* ------------------------------------------------ what the caller may do */
+
+/** The role's answer, narrowed by the tasks this caller was given. */
+export function callerCan(caller: Caller, capability: Capability): boolean {
+  return allows(caller.role, caller.access, capability);
+}
+
+/** Whether the caller was given this task, and their role allows it. */
+export function callerHasTask(caller: Caller, task: Task): boolean {
+  return hasTask(caller.role, caller.access, task);
+}
+
+/** Whether the caller may write this letter to a tenant. See access.ts. */
+export function callerMaySend(caller: Caller, templateId: string | null | undefined): boolean {
+  return maySendTemplate(caller.role, caller.access, templateId);
 }
 
 /**
@@ -116,5 +157,21 @@ export async function identify(request: Request): Promise<CallerResult> {
 export const MAY_UPLOAD: readonly Role[] = ["CSD", "admin", "super-admin"];
 
 export function mayUpload(caller: Caller): boolean {
-  return MAY_UPLOAD.includes(caller.role);
+  /* And, since 0029, a login given the Upload task: an officer who only
+     makes calls may not replace the month either. */
+  return MAY_UPLOAD.includes(caller.role) && callerHasTask(caller, "upload");
+}
+
+/**
+ * Why mayUpload() said no, for the refusal message.
+ *
+ * Two different answers, and they send somebody to different places: a role
+ * that never uploads is told so, and an officer whose login was not given the
+ * task is told to ask an administrator, rather than told their role cannot
+ * do what their colleague in the same role does every week.
+ */
+export function uploadRefusal(caller: Caller, roleMessage: string): string {
+  return MAY_UPLOAD.includes(caller.role)
+    ? "Your login has not been given Upload reports. Ask an administrator."
+    : roleMessage;
 }

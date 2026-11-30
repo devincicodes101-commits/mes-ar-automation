@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { identify, mayUpload } from "@/lib/api-auth";
+import { identify, mayUpload, uploadRefusal } from "@/lib/api-auth";
 import { markUsable, recordUploadEntry, recordVerdict } from "@/lib/upload-verdict";
 import { serverSupabase } from "@/lib/supabase-server";
 import { toImportPayload } from "@/lib/to-database";
@@ -86,7 +86,7 @@ export async function PATCH(request: Request) {
   }
   if (!mayUpload(who.caller)) {
     return NextResponse.json(
-      { ok: false, error: "Your role cannot change an upload." },
+      { ok: false, error: uploadRefusal(who.caller, "Your role cannot change an upload.") },
       { status: 403 },
     );
   }
@@ -133,9 +133,11 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         ok: false,
-        error:
+        error: uploadRefusal(
+          who.caller,
           `A ${who.caller.role} may read the reports but not replace one. ` +
-          "Uploading is for the AR team and the administrators.",
+            "Uploading is for the AR team and the administrators.",
+        ),
       },
       { status: 403 },
     );

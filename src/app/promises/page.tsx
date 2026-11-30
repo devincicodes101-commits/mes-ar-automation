@@ -67,10 +67,12 @@ export default function PromisesPage() {
    * Two different permissions on one screen, and they are genuinely
    * different. Recording a promise is writing down what a tenant said, which
    * is a manager's own work. Sending the confirmation writes to the tenant,
-   * which is not. canAct is send-reminders and stays on the second.
+   * which is not. The second needs the role's sending permission and, since
+   * 0029, the Payment promises task: see maySendTemplate in access.ts.
    */
-  const { canAct, can } = useSession();
+  const { maySend, can } = useSession();
   const mayRecord = can("record-promises");
+  const mayConfirm = maySend("promise-confirmation");
   const { notify } = useToast();
   const [adding, setAdding] = useState(false);
   const [state, setState] = useState<Shown | "all">("all");
@@ -294,7 +296,7 @@ export default function PromisesPage() {
                         {p.confirmationSentAt ? (
                           <StatusBadge kind="good" label="Confirmed to tenant" />
                         ) : accountById(p.accountId)?.hasContact ? (
-                          canAct ? (
+                          mayConfirm ? (
                             <button
                               type="button"
                               disabled={sendingId !== null}

@@ -9,6 +9,8 @@ import {
 import { Account, type QueueItem } from "@/lib/types";
 import {
   Template,
+  type SentEmail,
+  billingMonthsOf,
   deliveredOnly,
   hydrateActivity,
   useStore,
@@ -46,11 +48,10 @@ import {
   Pagination,
 } from "@/components/ui";
 import { usePaged } from "@/lib/use-paged";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime, formatMonth } from "@/lib/format";
 import { MailboxStrip } from "@/components/MailAccounts";
-import { LetterEditor } from "@/components/LetterEditor";
 import { ChaseTimeline } from "@/components/ChaseTimeline";
-import { savedKey, useLetterEdits, type SavedEdit } from "@/lib/use-letter-edits";
+import { useLetterWording } from "@/lib/use-letter-wording";
 
 /**
  * Fills the {{placeholders}} in a template from one account.
@@ -128,16 +129,13 @@ function letterFor(
   { account, letter }: Pending,
   template: Template,
   asOf: string,
-  /* A letter somebody edited and saved: sent as edited, in this screen's
-     send as well as in the 9am run, so the two cannot disagree. */
-  edit?: SavedEdit,
 ): Outgoing {
   return {
     tenantId: account.id,
     companyName: account.companyName,
     to: account.emails,
-    subject: merge(edit?.subject ?? template.subject, account, asOf, template.id, letter),
-    body: merge(edit?.body ?? template.body, account, asOf, template.id, letter),
+    subject: merge(template.subject, account, asOf, template.id, letter),
+    body: merge(template.body, account, asOf, template.id, letter),
     templateId: template.id,
     templateName: template.name,
     billedOn: letter.bills.map((b) => b.billedOn),
@@ -149,23 +147,37 @@ function letterFor(
 
 export default function RemindersPage() {
   const store = useStore();
-  const { scope, canAct } = useSession();
+  const { scope, maySend } = useSession();
+  /*
+   * Which of the two reminders this login may send (0029). MES split the work
+   * between officers - one sends the first reminder, another the final notice
+   * - so each tab is offered only to somebody given that letter. Somebody
+   * given neither cannot open this screen at all.
+   */
+  const mayFirst = maySend("reminder-7th");
+  const mayFinal = maySend("final-21st");
   const { notify } = useToast();
   /* When the 9am run sends each wording, for the text on this screen. */
   const timing = useReminderWindow();
   const ds = withManualEmails(useDataset(), store.manualEmails);
-  const [templateId, setTemplateId] = useState("reminder-7th");
+  const [templateId, setTemplateId] = useState(mayFirst || !mayFinal ? "reminder-7th" : "final-21st");
   const [drafting, setDrafting] = useState<Pending | null>(null);
-  /* Letters somebody has edited by hand and saved. The 9am run sends those as
-     saved, so this screen says so and sends them the same way. */
-  const { edits, loaded: editsLoaded, reload: reloadEdits } = useLetterEdits();
-  const [editingLetter, setEditingLetter] = useState<Pending | null>(null);
+  /* The two reminders' wording, as saved on Settings and sent by the 9am run. */
+  const letterWording = useLetterWording();
   // Which sent letter is open. The Sent list below is the only place an
   // officer can see what actually went out to a tenant.
   const [opened, setOpened] = useState<string | null>(null);
 
-  const template =
+  const stored =
     store.templates.find((t) => t.id === templateId) ?? store.templates[0];
+  /* A reminder sent from here goes in the same words as the 9am run's. */
+  const saved =
+    stored.id === "reminder-7th"
+      ? letterWording.wording["first-reminder"]
+      : stored.id === "final-21st"
+        ? letterWording.wording["final-notice"]
+        : null;
+  const template: Template = saved ? { ...stored, ...saved } : stored;
 
   /*
    * Who is due which letter today - decided exactly as the 9am run decides it.
@@ -204,6 +216,8 @@ export default function RemindersPage() {
       first: first.sort(byOverdue),
       final: final.sort(byOverdue),
       noEmail: Array.from(noEmail.values()),
+      /* Held back by the minimum on Settings: due today, and not sent. */
+      underMinimum: decided.held.filter((h) => h.reason === "minimum"),
     };
   }, [ds, scope, store.emails, store.promises, timing.window, todayIso]);
 
@@ -255,7 +269,15 @@ export default function RemindersPage() {
    */
   /* "byhand": Send By Hand, one menu entry with the reminders since 24
      October - the same letters, for the tenants with no address. */
-  const [view, setView] = usePageTab(["first", "final", "sent", "all", "byhand"] as const, "first");
+  type View = "first" | "final" | "sent" | "all" | "byhand";
+  const views: View[] = [
+    ...(mayFirst ? (["first"] as const) : []),
+    ...(mayFinal ? (["final"] as const) : []),
+    "sent",
+    "all",
+    "byhand",
+  ];
+  const [view, setView] = usePageTab<View>(views, views[0]!);
 
   /* Finding one tenant, which is how an officer actually uses this: somebody
      rings up asking whether their reminder went out. */
@@ -276,12 +298,9 @@ export default function RemindersPage() {
   const pending = (view === "final" ? plan.final : plan.first).filter((q) =>
     matches([q.account.companyName, q.account.customerCode, ...q.account.emails]),
   );
+  /* Whether this login may send the letters on the tab in front of them. */
+  const mayThis = view === "final" ? mayFinal : mayFirst;
 
-  const stage: LetterId = view === "final" ? "final-notice" : "first-reminder";
-  /* A saved edit belongs to one tenant, one letter and one bill. */
-  const editFor = (q: Pending): SavedEdit | undefined =>
-    edits.get(savedKey(q.account.id, q.letter.stage, q.letter.billedOn));
-  const editedPending = pending.filter((q) => editFor(q)).length;
 
   /* Tab counts, from the same plan the lists use, so a number on a tab and
      the list behind it can never disagree - and neither can disagree with
@@ -289,18 +308,40 @@ export default function RemindersPage() {
   const pendingFirst = plan.first.length;
   const pendingFinal = plan.final.length;
 
-  const sentShown = store.emails.filter((e) =>
+  /* Which wording the Sent list shows. "all" keeps every letter, including
+     the ones that are neither reminder, such as a promise confirmation. */
+  const [sentKind, setSentKind] = useState<"all" | "first" | "final">("all");
+  /* Which billing month the Sent list shows (30 November: MES want each
+     letter filed under the billing month it chased, not the day it went).
+     "all", a month as YYYY-MM, or "none" for letters with no billing date. */
+  const [sentMonth, setSentMonth] = useState<string>("all");
+  const sentMatching = store.emails.filter((e) =>
     matches([e.companyName, e.subject, e.templateName]),
   );
+  /* Every month any letter was about, newest first. From all letters rather
+     than the searched ones, so a month does not vanish from the list while
+     somebody is typing a name. */
+  const sentMonths = Array.from(new Set(store.emails.flatMap(billingMonthsOf))).sort().reverse();
+  const sentUndated = store.emails.some((e) => billingMonthsOf(e).length === 0);
+  const inSentMonth = (e: (typeof store.emails)[number]) => {
+    if (sentMonth === "all") return true;
+    const months = billingMonthsOf(e);
+    return sentMonth === "none" ? months.length === 0 : months.includes(sentMonth);
+  };
+  const sentFound = sentMatching.filter(inSentMonth);
+  const sentFirst = sentFound.filter((e) => e.templateId === "reminder-7th");
+  const sentFinal = sentFound.filter((e) => e.templateId === "final-21st");
+  const sentShown =
+    sentKind === "first" ? sentFirst : sentKind === "final" ? sentFinal : sentFound;
 
   /* A page at a time: a month's first reminders run to a few hundred. */
-  const listKey = `${view}|${find}`;
+  const listKey = `${view}|${find}|${sentKind}|${sentMonth}`;
   const pendingPage = usePaged(pending, listKey);
   const sentPage = usePaged(sentShown, listKey);
 
   /* Until the reminder timing has arrived, the page's shape rather than a
      list worked out from the built-in default days. */
-  if (timing.source === "loading") return <PageSkeleton />;
+  if (timing.source === "loading" || letterWording.source === "loading") return <PageSkeleton />;
 
   return (
     <div className="space-y-5">
@@ -326,7 +367,10 @@ export default function RemindersPage() {
                Schedule and repeat these tabs there. */
             ["all", "All tenants", null],
             ["byhand", "By hand", null],
-          ] as const).map(([key, label, count]) => (
+          ] as const)
+            /* Only the reminders this login was given. */
+            .filter(([key]) => (views as readonly string[]).includes(key))
+            .map(([key, label, count]) => (
             <button
               key={key}
               type="button"
@@ -368,6 +412,20 @@ export default function RemindersPage() {
 
       {/* The tenants due a letter with no address to send it to. Their list
           is on the By hand tab; one line here rather than the same list twice. */}
+      {/* Held back by the minimum on Settings, said rather than left out:
+          a tenant missing from the list with no reason looks like a fault. */}
+      {(view === "first" || view === "final") && timing.window.minAmount > 0 && plan.underMinimum.length > 0 ? (
+        <div className="rounded-lg border border-line-hair bg-surface px-4 py-3 text-sm text-ink-secondary sm:px-5">
+          <b className="text-ink">
+            {plan.underMinimum.length} {plan.underMinimum.length === 1 ? "letter" : "letters"}
+          </b>{" "}
+          due today {plan.underMinimum.length === 1 ? "is" : "are"} for less than the SGD{" "}
+          {formatSgd(timing.window.minAmount)} minimum set on Settings, so{" "}
+          {plan.underMinimum.length === 1 ? "it is" : "they are"} not sent. All tenants marks{" "}
+          {plan.underMinimum.length === 1 ? "it" : "them"}.
+        </div>
+      ) : null}
+
       {(view === "first" || view === "final") && plan.noEmail.length > 0 ? (
         <div className="flex flex-col gap-2 rounded-lg border border-line-hair bg-surface px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between sm:px-5">
           <span className="text-ink-secondary">
@@ -390,9 +448,10 @@ export default function RemindersPage() {
       <Card>
         <CardHeader
           title={view === "final" ? "Final notices due" : "First reminders due"}
-          hint={`The 9am run sends these ${
-            view === "final" ? timing.window.final : timing.window.first
-          } days after each tenant's billing date. You can send them early from here.`}
+          hint={`The 9am run sends these ${(() => {
+            const n = view === "final" ? timing.window.final : timing.window.first;
+            return `${n} ${n === 1 ? "day" : "days"}`;
+          })()} after each tenant's billing date. You can send them early from here.`}
           right={
             <div className="flex flex-wrap items-center gap-2">
               {/* The wording follows the tab. A dropdown here as well was a
@@ -403,7 +462,7 @@ export default function RemindersPage() {
               <button
                 type="button"
                 onClick={() => setBulk(true)}
-                disabled={pending.length === 0 || !canAct}
+                disabled={pending.length === 0 || !mayThis}
                 className="rounded-md border border-accent bg-accent px-3.5 py-1.5 text-xs font-medium text-accent-ink"
               >
                 {pending.length === 0 ? "Nothing to send" : `Send all ${pending.length}`}
@@ -411,15 +470,6 @@ export default function RemindersPage() {
             </div>
           }
         />
-
-        {editedPending > 0 ? (
-          <div className="border-b border-line-hair bg-accent-wash px-4 py-2.5 text-xs leading-relaxed text-ink-secondary sm:px-5">
-            <b className="text-ink">
-              {editedPending} {editedPending === 1 ? "letter has" : "letters have"} been edited.
-            </b>{" "}
-            They go out as edited, both from here and from the 9am run.
-          </div>
-        ) : null}
 
         {pending.length === 0 ? (
           <EmptyState
@@ -445,7 +495,6 @@ export default function RemindersPage() {
                       className="font-medium text-ink"
                     />
                     {item.account.isOneFm ? <Tag>1FM</Tag> : null}
-                    {editFor(item) ? <StatusBadge kind="neutral" label="Edited" /> : null}
                   </div>
                   <p className="mt-0.5 truncate text-[11px] text-ink-muted">
                     {item.account.emails.join(", ")}
@@ -457,15 +506,8 @@ export default function RemindersPage() {
                     {item.letter.bills.reduce((n, b) => n + b.invoices.length, 0)} invoices billed {billedDates(item.letter)}
                   </div>
                 </div>
-                {canAct ? (
+                {mayThis ? (
                   <div className="flex shrink-0 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setEditingLetter(item)}
-                      className="rounded-md border border-line-hair px-3 py-1.5 text-xs text-ink-secondary hover:border-accent hover:text-accent-text"
-                    >
-                      Edit letter
-                    </button>
                     <button
                       type="button"
                       onClick={() => setDrafting(item)}
@@ -496,10 +538,66 @@ export default function RemindersPage() {
                 ? `${deliveredOnly(store.emails).length} delivered · ${store.emails.length - deliveredOnly(store.emails).length} not sent, marked below`
                 : "Newest first. Open one to read the letter."
             }
+            right={
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <select
+                value={sentMonth}
+                onChange={(e) => setSentMonth(e.target.value)}
+                aria-label="Billing month"
+                className="w-full rounded-md border bg-surface px-2.5 py-2 text-sm text-ink sm:w-auto sm:py-1.5 sm:text-xs"
+              >
+                <option value="all">All billing months</option>
+                {sentMonths.map((m) => (
+                  <option key={m} value={m}>
+                    {formatMonth(m)} billing ({sentMatching.filter((e) => billingMonthsOf(e).includes(m)).length})
+                  </option>
+                ))}
+                {sentUndated ? (
+                  <option value="none">
+                    No billing month ({sentMatching.filter((e) => billingMonthsOf(e).length === 0).length})
+                  </option>
+                ) : null}
+              </select>
+              <div className="flex gap-1 rounded-md bg-surface-alt p-1" role="group" aria-label="Which letters to show">
+                {(
+                  [
+                    ["all", "All", sentFound.length],
+                    ["first", "First reminder", sentFirst.length],
+                    ["final", "Final notice", sentFinal.length],
+                  ] as const
+                ).map(([key, label, count]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setSentKind(key)}
+                    aria-pressed={sentKind === key}
+                    className={`whitespace-nowrap rounded px-3 py-1 text-xs ${
+                      sentKind === key
+                        ? "bg-surface font-medium text-accent-text shadow-sm"
+                        : "text-ink-muted hover:text-ink-secondary"
+                    }`}
+                  >
+                    {label} <span className="tabular opacity-70">{count}</span>
+                  </button>
+                ))}
+              </div>
+              </div>
+            }
           />
           {sentShown.length === 0 ? (
             <EmptyState
-              title="Nothing sent yet"
+              title={
+                (sentKind === "first"
+                  ? "No first reminders sent"
+                  : sentKind === "final"
+                    ? "No final notices sent"
+                    : "Nothing sent yet") +
+                (sentMonth === "all"
+                  ? ""
+                  : sentMonth === "none"
+                    ? " without a billing month"
+                    : ` for ${formatMonth(sentMonth)} billing`)
+              }
               body="Letters appear here as soon as they go out."
             />
           ) : null}
@@ -518,6 +616,7 @@ export default function RemindersPage() {
                     <p className="mt-0.5 truncate text-[11px] text-ink-muted">
                       {e.subject}
                     </p>
+                    <BillingLine email={e} />
                     <p className="mt-0.5 text-[11px] font-medium text-accent-text">
                       Read the letter
                     </p>
@@ -560,26 +659,10 @@ export default function RemindersPage() {
           item={drafting}
           template={template}
           asOf={ds.asOf}
-          edit={editFor(drafting)}
           onClose={() => setDrafting(null)}
         />
       ) : null}
 
-      {editingLetter ? (
-        <LetterEditor
-          tenantId={editingLetter.account.id}
-          companyName={editingLetter.account.companyName}
-          billedOn={editingLetter.letter.billedOn}
-          owed={editingLetter.letter.amount}
-          sendOn={{ "first-reminder": todayIso, "final-notice": todayIso }}
-          startAt={stage}
-          edits={edits}
-          editsLoaded={editsLoaded}
-          canEdit={canAct}
-          onSaved={reloadEdits}
-          onClose={() => setEditingLetter(null)}
-        />
-      ) : null}
 
       {bulk ? (
         <Modal
@@ -589,11 +672,8 @@ export default function RemindersPage() {
         >
           <p className="text-xs leading-relaxed text-ink-secondary">
             The same wording goes to everyone below, with each tenant&apos;s own
-            name and the total for that billing date filled in
-            {editedPending > 0
-              ? `, except the ${editedPending} whose letter was edited and saved: they get the edited version`
-              : ""}
-            . Nothing has been sent yet.
+            name and the total for that billing date filled in. Nothing has
+            been sent yet.
           </p>
 
           <div className="mt-3 max-h-[42vh] overflow-auto rounded-md border border-line-hair">
@@ -640,7 +720,7 @@ export default function RemindersPage() {
                    run, so a long list cannot outrun the route or the inbox
                    providers. See sendLettersPaced. */
                 const report = await sendLettersPaced(
-                  pending.map((q) => letterFor(q, template, ds.asOf, editFor(q))),
+                  pending.map((q) => letterFor(q, template, ds.asOf)),
                   (done, total) => setProgress({ done, total }),
                 );
                 setSending(false);
@@ -682,7 +762,6 @@ function Draft({
   item,
   template,
   asOf,
-  edit,
   onClose,
 }: {
   /** The tenant, and the bills this letter is about. */
@@ -690,17 +769,15 @@ function Draft({
   template: Template;
   /** The uploaded report's date, which is what the letter dates itself by. */
   asOf: string;
-  /** This tenant's saved edit of the letter, if somebody made one. */
-  edit?: SavedEdit;
   onClose: () => void;
 }) {
   const { notify } = useToast();
   const { account, letter } = item;
   const [subject, setSubject] = useState(
-    merge(edit?.subject ?? template.subject, account, asOf, template.id, letter),
+    merge(template.subject, account, asOf, template.id, letter),
   );
   const [body, setBody] = useState(
-    merge(edit?.body ?? template.body, account, asOf, template.id, letter),
+    merge(template.body, account, asOf, template.id, letter),
   );
 
   const [sending, setSending] = useState(false);
@@ -751,12 +828,6 @@ function Draft({
       onClose={onClose}
     >
       <div className="space-y-4">
-        {edit ? (
-          <div className="rounded-md border border-line-hair bg-accent-wash px-3 py-2 text-xs text-ink-secondary">
-            <b className="text-ink">This letter was edited.</b> Below is the saved version, which
-            the 9am run will also send.
-          </div>
-        ) : null}
         <div className="rounded border border-line-hair bg-surface-alt px-3 py-2">
           <p className="text-[11px] text-ink-muted">To</p>
           <p className="mt-0.5 break-all text-xs text-ink">
@@ -807,5 +878,32 @@ function Draft({
         </div>
       </div>
     </Modal>
+  );
+}
+
+/**
+ * Which billing month a sent letter chased, under its subject in the Sent list.
+ *
+ * The month, then the billing dates themselves: an officer asked "which bill
+ * was this about" needs the date, and the month is what the filter above
+ * files it under. Nothing for a letter that is not a reminder.
+ */
+function BillingLine({ email }: { email: SentEmail }) {
+  const months = billingMonthsOf(email);
+  const reminder = email.templateId === "reminder-7th" || email.templateId === "final-21st";
+  if (months.length === 0) {
+    return reminder ? (
+      <p className="mt-0.5 text-[11px] text-ink-muted">Billing month not recorded</p>
+    ) : null;
+  }
+  const dates = Array.from(new Set(email.billedOn ?? [])).sort();
+  return (
+    <p className="mt-0.5 text-[11px] text-ink-secondary">
+      <span className="font-medium text-ink">{months.map(formatMonth).join(", ")} billing</span>
+      {" · "}
+      {dates.length <= 2
+        ? `${dates.length === 1 ? "bill" : "bills"} of ${dates.map(formatDate).join(" and ")}`
+        : `${dates.length} billing dates, ${formatDate(dates[0])} to ${formatDate(dates[dates.length - 1])}`}
+    </p>
   );
 }

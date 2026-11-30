@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { identify } from "@/lib/api-auth";
 import { serverSupabase } from "@/lib/supabase-server";
+import { narrowAccounts } from "@/lib/scope-server";
 import { reportDates, reportOn } from "@/lib/read-report";
 import { chronic, compareReports, summarise, type Snapshot } from "@/lib/movement";
 
@@ -124,7 +125,15 @@ export async function GET(request: Request) {
     );
   }
 
-  const movements = compareReports(older.report.accounts, newer.report.accounts);
+  /*
+   * Narrowed to the caller's own book and dormitories before anything is
+   * compared. This route returned every tenant to every signed-in role and
+   * left the screen to hide the rest, which is the hole scope-server.ts
+   * describes for /api/dataset: hidden on screen is not the same as not sent.
+   */
+  const olderMine = narrowAccounts(older.report.accounts, who.caller);
+  const newerMine = narrowAccounts(newer.report.accounts, who.caller);
+  const movements = compareReports(olderMine, newerMine);
 
   /*
    * The chronic list needs more than two reports, so it is loaded separately
@@ -135,7 +144,7 @@ export async function GET(request: Request) {
   const loaded = await Promise.all(recent.map((d) => reportOn(db, d)));
   const snapshots: Snapshot[] = [];
   loaded.forEach((r, i) => {
-    if (r.ok && r.report) snapshots.push({ reportDate: recent[i]!, accounts: r.report.accounts });
+    if (r.ok && r.report) snapshots.push({ reportDate: recent[i]!, accounts: narrowAccounts(r.report.accounts, who.caller) });
   });
 
   return NextResponse.json({
@@ -144,7 +153,7 @@ export async function GET(request: Request) {
     to,
     dates: dates.dates,
     movements,
-    summary: summarise(movements, older.report.accounts, newer.report.accounts),
+    summary: summarise(movements, olderMine, newerMine),
     chronic: chronic(snapshots, { atLeast: 3, from: "60 days" }),
     /*
      * How many reports the chronic list could actually see. "Nobody is

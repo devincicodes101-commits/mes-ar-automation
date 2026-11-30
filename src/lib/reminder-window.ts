@@ -42,6 +42,10 @@ function fromJson(value: unknown): FullWindow | null {
     countFrom: v.countFrom === "newest" ? "newest" : "each",
     lateDays: v.lateDays === undefined ? undefined : Number(v.lateDays),
     finalWithoutFirst: typeof v.finalWithoutFirst === "boolean" ? v.finalWithoutFirst : undefined,
+    /* November's minimum. A window stored before it has none, which is no
+       minimum: every letter goes, as it did. */
+    minAmount: v.minAmount === undefined ? undefined : Number(v.minAmount),
+    minAgainst: v.minAgainst === "balance" ? "balance" : "letter",
   });
 }
 
@@ -117,7 +121,10 @@ export async function writeReminderWindow(
       `first ${clean.first} days, final ${clean.final} days after billing` +
       `; ${clean.countFrom === "each" ? "each billing date" : "newest bill only"}` +
       `; up to ${clean.lateDays} days late` +
-      `; final ${clean.finalWithoutFirst ? "even" : "only"} with a first`,
+      `; final ${clean.finalWithoutFirst ? "even" : "only"} with a first` +
+      (clean.minAmount > 0
+        ? `; nothing under SGD ${clean.minAmount.toFixed(2)} ${clean.minAgainst === "balance" ? "owed in all" : "in the letter"}`
+        : "; no minimum"),
     meta: clean,
   });
 

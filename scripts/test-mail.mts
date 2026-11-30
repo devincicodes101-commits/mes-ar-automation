@@ -21,7 +21,7 @@ import {
   type Letter,
 } from "../src/lib/mail/connector.ts";
 import { gmailConfigFromEnv } from "../src/lib/mail/gmail-config.ts";
-import { checkEdit, editKey, renderEdited } from "../src/lib/letter-edits.ts";
+import { STANDARD_WORDING, checkWording, renderWording, wordingFromJson } from "../src/lib/letter-wording.ts";
 import { LETTER_BODIES, renderLetter, letterById, type LetterId } from "../src/lib/letters.ts";
 import {
   outlookConfigFromEnv,
@@ -285,51 +285,55 @@ check("an attachment is named and base64 encoded",
         withFile.message.attachments[0].contentBytes === Buffer.from("hello").toString("base64"), true);
 check("the attachment ceiling leaves room under Graph's request limit", MAX_ATTACHMENT_BYTES < 3_000_000, true);
 
-/* ------------------------------------------- edited letters (saved by hand) -- */
+/* ------------------------------------------- wording saved on Settings ------ */
 
-console.log("\nA letter edited by hand is sent as edited; the rest are standard\n");
+console.log("\nThe wording saved on Settings is what every tenant is sent\n");
 
 const CTX = { companyName: "ZOOMWORKS PTE. LTD.", grandTotal: 25369.29, sentOn: "2026-10-22" };
 const STAGES: LetterId[] = ["first-reminder", "final-notice"];
 
 for (const stage of STAGES) {
   const standard = renderLetter(stage, CTX);
-  check(`${stage}: MES's standard wording is itself a valid edit`,
-        checkEdit(letterById(stage).subject, LETTER_BODIES[stage]), null);
+  check(`${stage}: MES's standard wording is itself valid wording`,
+        checkWording(letterById(stage).subject, LETTER_BODIES[stage]), null);
   /*
-   * The property that matters most: saving the standard text unchanged must
-   * produce exactly the standard letter, so an edit can only ever change the
-   * words somebody changed and never the figures or the dates.
+   * The property that matters most: the standard wording, saved unchanged,
+   * must produce exactly the standard letter, so changed wording can only
+   * ever change the words somebody changed and never the figures or dates.
    */
-  const same = renderEdited({ stage, subject: letterById(stage).subject, body: LETTER_BODIES[stage] }, CTX);
-  check(`${stage}: an unchanged edit renders exactly the standard letter`, same.body === standard.body, true);
+  const same = renderWording(stage, STANDARD_WORDING[stage], CTX);
+  check(`${stage}: unchanged wording renders exactly the standard letter`, same.body === standard.body, true);
   check(`${stage}: and the standard subject`, same.subject === standard.subject, true);
 }
 
-const edited = renderEdited(
+const edited = renderWording(
+  "first-reminder",
   {
-    stage: "first-reminder",
     subject: "A word about {{company}}",
     body: "Dear {{company}}\n\nYou owe ${{amount}} as of {{today}}. Please pay by {{dueBy}}.\n\nThank you",
   },
   CTX,
 );
-check("an edit is sent in the officer's words", edited.body.startsWith("Dear ZOOMWORKS PTE. LTD."), true);
+check("the letter is sent in the saved words", edited.body.startsWith("Dear ZOOMWORKS PTE. LTD."), true);
 check("the balance is filled in on the day, not frozen", edited.body.includes("$25,369.29"), true);
 check("the date is filled in the way the letter writes it", edited.body.includes("22nd October 2026"), true);
 check("the deadline is the same six days as the standard first reminder", edited.body.includes("28 October 2026"), true);
 check("the subject is filled in too", edited.subject, "A word about ZOOMWORKS PTE. LTD.");
 check("nothing is left in double braces", /\{\{/.test(edited.body + edited.subject), false);
 
-check("an empty subject is refused", checkEdit("  ", "Dear {{company}}") !== null, true);
-check("an empty letter is refused", checkEdit("Subject", "   ") !== null, true);
-const bad = checkEdit("Subject", "You owe {{ammount}}");
+check("an empty subject is refused", checkWording("  ", "Dear {{company}}") !== null, true);
+check("an empty letter is refused", checkWording("Subject", "   ") !== null, true);
+const bad = checkWording("Subject", "You owe {{ammount}}");
 check("a misspelt placeholder is refused, and named", bad !== null && bad.includes("{{ammount}}"), true);
 
-/* The same name the 9am run gives a letter, so an edit is found by it. */
-check("an edit is found by bill, letter and tenant", editKey("t1", "final-notice", "2026-09-25"), "2026-09-25|final-notice|t1");
-check("a different bill is a different letter, so an old edit is not reused",
-      editKey("t1", "final-notice", "2026-10-25") === editKey("t1", "final-notice", "2026-09-25"), false);
+check("a placeholder the run cannot fill is refused", checkWording("Subject", "Your code is {{code}}") !== null, true);
+
+/* Read back leniently: a letter missing or broken in storage is the standard one, never blank. */
+const half = wordingFromJson({ "final-notice": { subject: "Pay now", body: "Dear {{company}}, pay ${{amount}}." } });
+check("a saved final notice is used", half?.["final-notice"].subject, "Pay now");
+check("and a first reminder nobody saved is MES's standard one", half?.["first-reminder"].body === LETTER_BODIES["first-reminder"], true);
+const broken = wordingFromJson({ "first-reminder": { subject: "", body: "" } });
+check("blank stored wording falls back to the standard letter", broken?.["first-reminder"].body === LETTER_BODIES["first-reminder"], true);
 
 console.log(failures === 0 ? "\nALL CHECKS PASS\n" : `\n${failures} FAILED\n`);
 process.exit(failures === 0 ? 0 : 1);

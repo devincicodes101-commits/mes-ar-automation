@@ -66,6 +66,17 @@ export interface ReminderWindow {
   lateDays?: number;
   /** Send the final notice on its day even if this system sent no first. */
   finalWithoutFirst?: boolean;
+  /*
+   * The smallest sum worth a reminder (November): "allow min AR limit for
+   * reminder alerts, e.g. $1,000, that can be set by the administrator". A
+   * letter for less is held back and said so, by the 9am run and by the
+   * screens alike. 0 is no minimum, which is how it was before.
+   */
+  /** In dollars. 0: every letter goes, whatever it asks for. */
+  minAmount?: number;
+  /** "letter": what this reminder asks for, the total of the bills it lists.
+      "balance": everything the tenant owes. */
+  minAgainst?: "letter" | "balance";
 }
 
 /** A window with every choice filled in, as sane() returns it. */
@@ -79,7 +90,15 @@ export const DEFAULT_REMINDER_DAYS: FullWindow = {
   countFrom: "each",
   lateDays: 0,
   finalWithoutFirst: true,
+  /* No minimum until an administrator sets one: switching this on must not
+     quietly stop letters that went yesterday. */
+  minAmount: 0,
+  minAgainst: "letter",
 };
+
+/** The largest minimum the Settings screen accepts, so a slip of the finger
+    (100000 for 1000) cannot silently stop every letter. */
+export const MAX_MIN_AMOUNT = 50_000;
 
 export type ReminderStage = "first-reminder" | "final-notice";
 
@@ -132,6 +151,8 @@ export interface DueReminder {
   amount: number;
   invoices: BillInvoice[];
   daysSinceBilled: number;
+  /** Everything the tenant owes, for a minimum measured against the balance. */
+  balance: number;
   /**
    * Stable per tenant, per billing run, per stage.
    *
@@ -175,14 +196,43 @@ function dayDiff(from: string, to: string): number | null {
 export function sane(window: ReminderWindow): FullWindow {
   const first = Math.max(0, Math.round(window.first));
   const late = Math.round(Number(window.lateDays ?? DEFAULT_REMINDER_DAYS.lateDays));
+  /* To the cent, never negative, never above the ceiling. Anything
+     unreadable is no minimum: a broken setting must not be the reason a
+     tenant is not chased. */
+  const min = Number(window.minAmount ?? 0);
   return {
     first,
     final: Math.max(first, Math.round(window.final)),
     countFrom: window.countFrom === "newest" ? "newest" : "each",
     lateDays: Number.isFinite(late) ? Math.min(30, Math.max(0, late)) : 0,
     finalWithoutFirst: window.finalWithoutFirst ?? DEFAULT_REMINDER_DAYS.finalWithoutFirst,
+    minAmount: Number.isFinite(min) && min > 0 ? Math.min(MAX_MIN_AMOUNT, Math.round(min * 100) / 100) : 0,
+    minAgainst: window.minAgainst === "balance" ? "balance" : "letter",
   };
 }
+
+/**
+ * Whether a reminder is for less than the minimum on Settings.
+ *
+ * The one test for it, used by the run, the reminder lists and the All
+ * tenants card, so all three agree on who is held back. Strictly less than:
+ * a minimum of $1,000 still writes to a tenant who owes exactly $1,000.
+ */
+export function underMinimum(
+  letterAmount: number,
+  balance: number,
+  window: ReminderWindow,
+): boolean {
+  const w = sane(window);
+  if (w.minAmount <= 0) return false;
+  const measured = w.minAgainst === "balance" ? balance : letterAmount;
+  /* Compared in cents, so 999.995 rounding to 1,000.00 is not "under". */
+  return Math.round(measured * 100) < Math.round(w.minAmount * 100);
+}
+
+/** "SGD 1,000.00", for a held letter's reason. */
+const sgd = (n: number) =>
+  `SGD ${n.toLocaleString("en-SG", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /**
  * The reminder each billing date is due as at `today`, oldest bill first.
@@ -227,6 +277,7 @@ export function remindersDueOn(
         amount: newest ? a.total : run.amount,
         invoices: run.invoices,
         daysSinceBilled: age,
+        balance: a.total,
         key: reminderKey(a.id, run.billedOn, stage),
       });
     }
@@ -341,6 +392,8 @@ export interface PlannedLetter {
 export interface HeldLetter {
   accountId: string;
   why: string;
+  /** Set for a letter held back by the minimum, so a screen can count them. */
+  reason?: "minimum";
 }
 
 const dayOf = (iso: string) => iso.slice(0, 10);
@@ -416,7 +469,9 @@ export function lettersToWrite(
 
   /* Gathered per tenant per letter, in the order the tenants came. */
   const byLetter = new Map<string, PlannedLetter>();
+  const balanceOf = new Map<string, number>();
   for (const { d, stage, note } of each) {
+    balanceOf.set(d.accountId, d.balance);
     const k = `${d.accountId}|${stage}`;
     const bill: BillRun = { billedOn: d.billedOn, dueBy: d.dueBy, amount: d.amount, invoices: d.invoices };
     const at = byLetter.get(k);
@@ -432,7 +487,30 @@ export function lettersToWrite(
     at.note = [at.note, note].filter(Boolean).join("; ") || null;
   }
 
-  return { write: Array.from(byLetter.values()), held };
+  /*
+   * The minimum, last, once each letter's total is known. Measured against
+   * the whole email rather than one bill in it: two bills due on the same
+   * morning go as one letter, and it is that letter's figure the tenant
+   * reads.
+   */
+  const write: PlannedLetter[] = [];
+  for (const l of Array.from(byLetter.values())) {
+    const balance = balanceOf.get(l.accountId) ?? l.amount;
+    if (underMinimum(l.amount, balance, w)) {
+      held.push({
+        accountId: l.accountId,
+        reason: "minimum",
+        why:
+          w.minAgainst === "balance"
+            ? `owes ${sgd(balance)} in all, under the ${sgd(w.minAmount)} minimum on Settings`
+            : `the ${l.stage === "final-notice" ? "final notice" : "first reminder"} would ask for ${sgd(l.amount)}, under the ${sgd(w.minAmount)} minimum on Settings`,
+      });
+    } else {
+      write.push(l);
+    }
+  }
+
+  return { write, held };
 }
 
 /** Where one tenant stands with their letters for one billing date. */

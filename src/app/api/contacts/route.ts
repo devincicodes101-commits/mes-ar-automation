@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { identify, mayUpload } from "@/lib/api-auth";
+import { identify, mayUpload, uploadRefusal } from "@/lib/api-auth";
 import { serverSupabase } from "@/lib/supabase-server";
 import { contactRows } from "@/lib/to-database";
 
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
   }
   if (!mayUpload(who.caller)) {
     return NextResponse.json(
-      { ok: false, error: "Your role cannot upload contact lists." },
+      { ok: false, error: uploadRefusal(who.caller, "Your role cannot upload contact lists.") },
       { status: 403 },
     );
   }

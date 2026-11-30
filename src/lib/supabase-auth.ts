@@ -3,6 +3,7 @@
 import { supabase, isSupabaseConfigured } from "./supabase.ts";
 import type { Role, Session, User } from "./auth.ts";
 import { SEED_USERS, newSession, signIn as localSignIn } from "./auth.ts";
+import { FULL_ACCESS, accessFromRow, type Access } from "./access.ts";
 
 /**
  * Signing in against Supabase, with the local gate as a fallback.
@@ -49,7 +50,24 @@ export interface Profile {
   full_name: string;
   role: Role;
   rm_key: string | null;
+  /** Dormitories and tasks this login was narrowed to (0029). */
+  access: Access;
 }
+
+/*
+ * The profile columns, with and without 0029.
+ *
+ * A build that asks for dorms and tasks from a database that does not have
+ * them yet gets an error for the whole row, and a sign in that cannot read
+ * its own profile reads as "no role assigned" — every login locked out by a
+ * migration not yet run. So the narrower question is asked again without
+ * them. Nothing can have been narrowed in a database without the columns, so
+ * reading that as full access is the truth rather than a fallback.
+ */
+const PROFILE_COLUMNS = "id, full_name, role, rm_key, dorms, tasks";
+const PROFILE_COLUMNS_BEFORE_0029 = "id, full_name, role, rm_key";
+const missingColumn = (e: { message?: string } | null) =>
+  Boolean(e && /dorms|tasks/.test(e.message ?? "") && /column|schema cache/i.test(e.message ?? ""));
 
 /**
  * The signed-in person's profile.
@@ -61,20 +79,21 @@ export interface Profile {
  */
 async function loadProfile(userId: string): Promise<Profile | null> {
   if (!supabase) return null;
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("id, full_name, role, rm_key")
-    .eq("id", userId)
-    .single();
+  const read = (columns: string) =>
+    supabase!.from("profiles").select(columns).eq("id", userId).single();
+  let { data, error } = await read(PROFILE_COLUMNS);
+  if (missingColumn(error)) ({ data, error } = await read(PROFILE_COLUMNS_BEFORE_0029));
 
   if (error || !data) return null;
-  const role = ROLE_FROM_DB[String(data.role)];
+  const row = data as unknown as Record<string, unknown>;
+  const role = ROLE_FROM_DB[String(row.role)];
   if (!role) return null;
   return {
-    id: data.id as string,
-    full_name: (data.full_name as string) ?? "",
+    id: row.id as string,
+    full_name: (row.full_name as string) ?? "",
     role,
-    rm_key: (data.rm_key as string | null) ?? null,
+    rm_key: (row.rm_key as string | null) ?? null,
+    access: accessFromRow(row),
   };
 }
 
@@ -85,6 +104,7 @@ function sessionFrom(profile: Profile, email: string, expiresAt: number | null):
     name: profile.full_name || email,
     role: profile.role,
     rmKey: profile.rm_key ?? undefined,
+    access: profile.access,
     startedAt: new Date().toISOString(),
     // Supabase manages its own token lifetime and refresh. Mirroring its
     // expiry keeps one clock rather than two that can disagree.
@@ -224,19 +244,20 @@ export async function listProfiles(): Promise<Profile[]> {
       full_name: u.name,
       role: u.role,
       rm_key: u.rmKey ?? null,
+      access: u.access ?? FULL_ACCESS,
     }));
   }
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("id, full_name, role, rm_key")
-    .order("full_name");
+  const read = (columns: string) => supabase!.from("profiles").select(columns).order("full_name");
+  let { data, error } = await read(PROFILE_COLUMNS);
+  if (missingColumn(error)) ({ data, error } = await read(PROFILE_COLUMNS_BEFORE_0029));
   if (error || !data) return [];
-  return data
+  return (data as unknown as Record<string, unknown>[])
     .map((d) => ({
       id: d.id as string,
       full_name: (d.full_name as string) ?? "",
       role: ROLE_FROM_DB[String(d.role)],
       rm_key: (d.rm_key as string | null) ?? null,
+      access: accessFromRow(d),
     }))
     .filter((p): p is Profile => Boolean(p.role));
 }

@@ -8,6 +8,7 @@ import {
   type Capability,
   type Role,
 } from "@/lib/auth";
+import { TASKS, TASK_LABEL, TASK_NOTE, tasksForRole } from "@/lib/access";
 import { Card, CardHeader } from "@/components/ui";
 
 const ROLES: Role[] = ["super-admin", "admin", "CSD", "RM", "Management"];
@@ -69,12 +70,63 @@ export default function AccessPage() {
         ))}
       </div>
 
+      {/* The second layer (November): per login, narrower than the role. */}
+      <Card>
+        <CardHeader
+          title="Narrowing one login"
+          hint="On Logins, Dormitories & tasks. A role is the most a login can do; an administrator can give an officer less."
+        />
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[720px] border-collapse text-sm">
+            <thead>
+              <tr className="border-b border-line-grid text-left">
+                <th className="sticky left-0 bg-surface px-4 py-2.5 text-xs font-medium text-ink-muted sm:px-5">
+                  Task
+                </th>
+                {ROLES.map((r) => (
+                  <th key={r} className="px-3 py-2.5 text-center text-xs font-medium text-ink-muted">
+                    {ROLE_LABEL[r]}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {TASKS.map((t) => (
+                <tr key={t} className="border-b border-line-grid">
+                  <td className="sticky left-0 bg-surface px-4 py-2.5 sm:px-5">
+                    <span className="text-ink">{TASK_LABEL[t]}</span>
+                    <span className="block text-[11px] text-ink-muted">{TASK_NOTE[t]}</span>
+                  </td>
+                  {ROLES.map((r) => (
+                    <td key={r} className="px-3 py-2.5 text-center">
+                      {r === "admin" || r === "super-admin" ? (
+                        <span className="text-xs text-ink-muted">Always</span>
+                      ) : tasksForRole(r).includes(t) ? (
+                        <span className="text-xs font-medium text-good-ink">Can be given</span>
+                      ) : (
+                        <span className="text-xs text-ink-muted">No</span>
+                      )}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="border-t border-line-hair px-5 py-3 text-[11px] leading-relaxed text-ink-muted">
+          Dormitories work the same way: a login sees all four unless an administrator ticks only some. A
+          relationship manager narrowed to a dormitory sees their own tenants in it. Administrators are never
+          narrowed, and the 9am run still sends every reminder that falls due.
+        </p>
+      </Card>
+
       <Card>
         <CardHeader title="How the data is protected" />
         <ul className="divide-y divide-line-grid">
           {[
             "Every table refuses access by default, so a mistake fails closed rather than open.",
             "A relationship manager can only read their own tenants, checked on every query.",
+            "A login narrowed to some dormitories can only read tenants in those, checked the same way.",
             "Tenant email addresses are withheld from relationship managers, as personal data under the PDPA.",
             "Passwords are held by the sign-in service, never by this system.",
             "The activity log can be added to, never changed or deleted, by anyone.",

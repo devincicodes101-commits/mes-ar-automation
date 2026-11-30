@@ -43,7 +43,10 @@ import { usePaged } from "@/lib/use-paged";
  */
 export default function LateFeesPage() {
   const store = useStore();
-  const { scope, canAct, can } = useSession();
+  const { scope, can } = useSession();
+  /* Raising the fee is raise-late-fees, and since 0029 the Late payment fees
+     task. It rode on canAct, the reminder permission. */
+  const mayRaise = can("raise-late-fees");
   const ds = withManualEmails(useDataset(), store.manualEmails);
   const { notify } = useToast();
   const [ruleDraft, setRule] = useState<FeeRule>(DEFAULT_FEE_RULE);
@@ -403,7 +406,7 @@ export default function LateFeesPage() {
               <button
                 type="button"
                 onClick={() => setPreview(true)}
-                disabled={chargeable.length === 0 || !canAct}
+                disabled={chargeable.length === 0 || !mayRaise}
                 className="rounded-md border border-accent bg-accent px-3.5 py-1.5 text-xs font-medium text-accent-ink"
               >
                 {chargeable.length === 0 ? "Nothing to raise" : "Review and raise"}

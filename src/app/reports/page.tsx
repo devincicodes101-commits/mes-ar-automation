@@ -86,7 +86,15 @@ const REPORTS: ReportDef[] = [
 
 export default function ReportsPage() {
   const store = useStore();
-  const { scope, canAct, can } = useSession();
+  const { scope, can } = useSession();
+  /*
+   * Emailing a report is email-reports: CSD and the administrators, and since
+   * 0029 only a login given Reports & export. It used to ride on canAct, the
+   * reminder permission, which held the same roles until tasks were split -
+   * then an officer given only the first reminder could email every report,
+   * and one given only Reports & export could email none.
+   */
+  const mayEmail = can("email-reports");
   const ds = withManualEmails(useDataset(), store.manualEmails);
   const { notify } = useToast();
   const [preview, setPreview] = useState<"netsuite" | null>(null);
@@ -290,8 +298,8 @@ export default function ReportsPage() {
                 // send-reminders. canAct is the latter, so Management, whose
                 // job is reading these and who the industry breakdown is
                 // addressed to, could see every report and download none.
-                // The send button below stays on canAct: sending really is
-                // the reminder permission.
+                // The send buttons below ask email-reports, the permission
+                // for sending one.
                 disabled={!can("generate-reports")}
                 onClick={() => {
                   const built = buildReport(r.id, accounts, ds.invoices, ds.managers);
@@ -531,7 +539,7 @@ export default function ReportsPage() {
           </button>
           <button
             type="button"
-            disabled={!canAct}
+            disabled={!mayEmail}
             onClick={() => {
               const report = sendable.find((r) => r.code === sendingCode);
               if (!report) return;
@@ -561,7 +569,7 @@ export default function ReportsPage() {
             */}
           <button
             type="button"
-            disabled={!canAct || sendingReport || recipientsLoading}
+            disabled={!mayEmail || sendingReport || recipientsLoading}
             onClick={async () => {
               const report = sendable.find((r) => r.code === sendingCode);
               if (!report) return;

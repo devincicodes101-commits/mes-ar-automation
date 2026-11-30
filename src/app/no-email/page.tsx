@@ -35,6 +35,9 @@ import {
 } from "@/components/ui";
 import { usePaged } from "@/lib/use-paged";
 import { formatDate } from "@/lib/format";
+import { HandComposer } from "@/components/HandComposer";
+import { renderWording } from "@/lib/letter-wording";
+import { useLetterWording } from "@/lib/use-letter-wording";
 
 /**
  * Tenants the system cannot email, and the letter each of them should get.
@@ -58,13 +61,23 @@ import { formatDate } from "@/lib/format";
  * case.
  */
 export default function NoEmailPage() {
-  const { scope, canAct } = useSession();
+  const { scope, canAct, maySend } = useSession();
+  /*
+   * The letters this login may send by hand (0029). An officer given only the
+   * final notice sees only final notices due here, and can write only those.
+   * Saving an address found on the phone is part of either reminder, so it
+   * stays on canAct.
+   */
+  const stages = (["first-reminder", "final-notice"] as const).filter((s) =>
+    maySend(s === "final-notice" ? "final-21st" : "reminder-7th"),
+  );
   const store = useStore();
   const ds = withManualEmails(useDataset(), store.manualEmails);
   const { notify } = useToast();
   /* The tenant, and the letter due today, when one is open. */
   const [open, setOpen] = useState<{ account: Account; letter: PlannedLetter } | null>(null);
   const timing = useReminderWindow();
+  const { wording } = useLetterWording();
   const [query, setQuery] = useState("");
   /*
    * The screen only ever showed tenants still waiting, so somebody working
@@ -108,9 +121,14 @@ export default function NoEmailPage() {
       timing.window,
     );
     const by = new Map<string, PlannedLetter[]>();
-    for (const l of plan.write) by.set(l.accountId, [...(by.get(l.accountId) ?? []), l]);
+    for (const l of plan.write) {
+      if (!stages.includes(l.stage)) continue;
+      by.set(l.accountId, [...(by.get(l.accountId) ?? []), l]);
+    }
     return by;
-  }, [noAddress, ds.invoices, todayIso, timing.window, store.emails]);
+    // `stages` is rebuilt each render; its contents are what matter.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [noAddress, ds.invoices, todayIso, timing.window, store.emails, stages.join()]);
 
   /*
    * The letters already sent by hand, this billing month.
@@ -155,6 +173,11 @@ export default function NoEmailPage() {
     [ds, scope],
   );
   const owed = sumExact(missing, exactOverdue);
+  /* Anyone may be written to by hand, not only those with no address. */
+  const everyone = useMemo(
+    () => [...scope(ds.accounts)].sort((x, y) => x.companyName.localeCompare(y.companyName)),
+    [ds, scope],
+  );
   const total = missing.length + reachable;
 
   return (
@@ -176,6 +199,8 @@ export default function NoEmailPage() {
           value={String(reachable)}
         />
       </div>
+
+      <HandComposer accounts={everyone} invoices={ds.invoices} stages={stages} />
 
       <Card>
         <CardHeader
@@ -366,16 +391,24 @@ export default function NoEmailPage() {
           letter={open.letter}
           asOf={ds.asOf}
           canAct={canAct}
+          maySendIt={stages.includes(open.letter.stage)}
           onClose={() => setOpen(null)}
           alreadySent={handSent.get(open.account.id)?.at ?? null}
           onSent={() => {
             const { account, letter } = open;
             const spec = letterById(letter.stage);
-            const written = renderLetter(letter.stage, {
-              companyName: account.companyName,
-              grandTotal: letter.amount,
-              sentOn: ds.asOf ?? new Date().toISOString().slice(0, 10),
-            });
+            const written = {
+              ...renderLetter(letter.stage, {
+                companyName: account.companyName,
+                grandTotal: letter.amount,
+                sentOn: ds.asOf ?? new Date().toISOString().slice(0, 10),
+              }),
+              ...renderWording(letter.stage, wording[letter.stage], {
+                companyName: account.companyName,
+                grandTotal: letter.amount,
+                sentOn: ds.asOf ?? new Date().toISOString().slice(0, 10),
+              }),
+            };
             recordEmail({
               accountId: account.id,
               companyName: account.companyName,
@@ -423,6 +456,7 @@ function LetterModal({
   letter,
   asOf,
   canAct,
+  maySendIt,
   alreadySent,
   onClose,
   onSent,
@@ -432,7 +466,10 @@ function LetterModal({
   /** The letter due today: which one, for which bills, for how much. */
   letter: PlannedLetter;
   asOf: string | null;
+  /** May save an address found for them: either reminder. */
   canAct: boolean;
+  /** May mark this letter sent: this login was given this letter (0029). */
+  maySendIt: boolean;
   alreadySent: string | null;
   onClose: () => void;
   onSent: () => void;
@@ -440,16 +477,17 @@ function LetterModal({
 }) {
   const { notify } = useToast();
   const [typed, setTyped] = useState("");
+  const { wording } = useLetterWording();
 
-  const rendered = useMemo(
-    () =>
-      renderLetter(letter.stage, {
-        companyName: account.companyName,
-        grandTotal: letter.amount,
-        sentOn: asOf ?? new Date().toISOString().slice(0, 10),
-      }),
-    [letter, account, asOf],
-  );
+  /* In the wording saved on Settings, the same words the 9am run sends. */
+  const rendered = useMemo(() => {
+    const c = {
+      companyName: account.companyName,
+      grandTotal: letter.amount,
+      sentOn: asOf ?? new Date().toISOString().slice(0, 10),
+    };
+    return { ...renderLetter(letter.stage, c), ...renderWording(letter.stage, wording[letter.stage], c) };
+  }, [letter, account, asOf, wording]);
 
   // A placeholder that never filled would otherwise go out reading
   // "{{Company_Name}}" to a real tenant. The outbox found one of these on a
@@ -536,7 +574,7 @@ function LetterModal({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              disabled={!canAct || leftovers.length > 0}
+              disabled={!maySendIt || leftovers.length > 0}
               onClick={onSent}
               className="rounded border border-line-hair px-3 py-2 text-xs text-ink-secondary hover:border-line-grid disabled:cursor-not-allowed disabled:opacity-40"
             >

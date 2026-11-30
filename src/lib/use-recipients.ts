@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { authHeader } from "./use-letter-edits.ts";
+import { authHeader } from "./use-letter-wording.ts";
 import { DEFAULT_RECIPIENTS, recipientsWithManagers, type Recipient } from "./dispatch.ts";
 
 /**

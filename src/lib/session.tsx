@@ -19,7 +19,6 @@ import {
   ROLE_LABEL,
   ROLE_SUMMARY,
   SESSION_KEY,
-  can as roleCan,
   canOpen,
   readSession,
 } from "./auth.ts";
@@ -29,6 +28,19 @@ import {
   signOut as remoteSignOut,
   usingSupabase,
 } from "./supabase-auth.ts";
+import {
+  type Access,
+  type Task,
+  allows,
+  describeDorms,
+  describeTasks,
+  effectiveAccess,
+  hasTask,
+  isNarrowedAccess,
+  mayOpen as accessMayOpen,
+  maySendTemplate,
+  seesDorm,
+} from "./access.ts";
 
 export type { Role, Capability, Session, User };
 export { ROLE_LABEL, ROLE_SUMMARY, canOpen };
@@ -49,11 +61,22 @@ interface SessionValue {
   role: Role | null;
   /** Which relationship manager's book is visible, when the role is RM. */
   rmKey: string | null;
-  /** Shorthand the screens already use: may this person change anything? */
+  /**
+   * Dormitories and tasks this person was given, narrower than their role.
+   * Full access for an administrator and for anyone not narrowed.
+   */
+  access: Access;
+  /** Shorthand the screens already use: may this person send a reminder? */
   canAct: boolean;
   /** The real question, asked per action rather than per role. */
   can: (capability: Capability) => boolean;
-  /** Narrows any account list to what this role is allowed to see. */
+  /** Whether this person was given this task (and their role allows it). */
+  mayTask: (task: Task) => boolean;
+  /** Whether they may write this letter: the role's sending, and its task. */
+  maySend: (templateId: string | null | undefined) => boolean;
+  /** Whether they may open this screen, with their tasks applied. */
+  mayOpen: (pathname: string) => boolean;
+  /** Narrows any account list to what this person is allowed to see. */
   scope: (accounts: Account[]) => Account[];
   /** One line describing what the current role can see. */
   scopeNote: string;
@@ -157,15 +180,30 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const role = session?.role ?? null;
   const rmKey = session?.rmKey ?? null;
+  /* Memoised on its contents, so a restored session that carries the same
+     access does not hand every screen a new object and re-run its lists. */
+  const accessKey = JSON.stringify(session?.access ?? null);
+  const access = useMemo(
+    () => effectiveAccess(role, session?.access),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [role, accessKey],
+  );
 
+  /*
+   * A relationship manager's own book, then the dormitories this person was
+   * given. The API has already narrowed what it sends (scope-server.ts); this
+   * is the same rule again for anything the browser held from before.
+   */
   const scope = useCallback(
     (accounts: Account[]) => {
-      if (role !== "RM") return accounts;
-      return accounts.filter(
-        (a) => (a as Account & { rm?: string }).rm === rmKey,
-      );
+      const mine =
+        role === "RM"
+          ? accounts.filter((a) => (a as Account & { rm?: string }).rm === rmKey)
+          : accounts;
+      if (access.dorms === null) return mine;
+      return mine.filter((a) => seesDorm(role, access, a.property));
     },
-    [role, rmKey],
+    [role, rmKey, access],
   );
 
   const value = useMemo<SessionValue>(
@@ -174,14 +212,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       ready,
       role,
       rmKey,
-      canAct: roleCan(role, "send-reminders"),
-      can: (c: Capability) => roleCan(role, c),
+      access,
+      canAct: allows(role, access, "send-reminders"),
+      can: (c: Capability) => allows(role, access, c),
+      mayTask: (t: Task) => hasTask(role, access, t),
+      maySend: (templateId) => maySendTemplate(role, access, templateId),
+      mayOpen: (pathname: string) => accessMayOpen(role, access, pathname),
       scope,
-      scopeNote: role ? ROLE_SUMMARY[role] : "Not signed in.",
+      scopeNote: !role
+        ? "Not signed in."
+        : isNarrowedAccess(role, access)
+          ? `${describeDorms(access)} · ${describeTasks(access)}.`
+          : ROLE_SUMMARY[role],
       signIn,
       signOut,
     }),
-    [session, ready, role, rmKey, scope, signIn, signOut],
+    [session, ready, role, rmKey, access, scope, signIn, signOut],
   );
 
   return (

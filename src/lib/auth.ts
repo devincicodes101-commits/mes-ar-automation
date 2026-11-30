@@ -26,6 +26,8 @@
  * a shared demo machine does not leave readable passwords in local storage.
  */
 
+import type { Access } from "./access.ts";
+
 /* ------------------------------------------------------------------ roles */
 
 export type Role =
@@ -160,6 +162,8 @@ export interface User {
   role: Role;
   /** Which manager's book they see, when the role is RM. */
   rmKey?: string;
+  /** Dormitories and tasks, narrower than the role. Absent: all of them. */
+  access?: Access;
   salt: string;
   hash: string;
   disabled?: boolean;
@@ -281,6 +285,8 @@ export interface Session {
   name: string;
   role: Role;
   rmKey?: string;
+  /** Dormitories and tasks this login was narrowed to. Absent: all of them. */
+  access?: Access;
   startedAt: string;
   /** ISO. Signing in again extends it; it is not refreshed on activity. */
   expiresAt: string;
@@ -299,6 +305,7 @@ export function newSession(user: User, now = new Date()): Session {
     name: user.name,
     role: user.role,
     rmKey: user.rmKey,
+    access: user.access,
     startedAt: now.toISOString(),
     expiresAt: expires.toISOString(),
   };

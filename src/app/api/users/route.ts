@@ -2,6 +2,17 @@ import { NextResponse } from "next/server";
 
 import { identify } from "@/lib/api-auth";
 import { can, type Role } from "@/lib/auth";
+import {
+  type Access,
+  FULL_ACCESS,
+  accessForRow,
+  accessFromRow,
+  accessForRole,
+  cleanAccess,
+  describeDorms,
+  describeTasks,
+  isRestrictable,
+} from "@/lib/access";
 import { ROLE_FROM_DB, ROLE_TO_DB } from "@/lib/roles";
 import { serverSupabase } from "@/lib/supabase-server";
 
@@ -18,6 +29,9 @@ import { serverSupabase } from "@/lib/supabase-server";
  *     person able to manage logins cannot lock everyone out;
  *   - a login is switched off, never deleted, because calls, letters and fees
  *     carry who did them and that record must stay readable.
+ *
+ * And, since 0029, which dormitories and tasks each login has: narrower than
+ * the role, never wider, and never for an administrator. See lib/access.ts.
  */
 
 export const runtime = "nodejs";
@@ -52,12 +66,35 @@ async function gate(request: Request) {
 
 const bad = (error: string, status = 400) => NextResponse.json({ ok: false, error }, { status });
 
+/*
+ * The two 0029 columns, and what to say when a database does not have them.
+ *
+ * Reading logins must not break on a database without them - that would take
+ * the whole screen down for a migration not yet run - so GET asks again
+ * without. Saving access to such a database cannot work, and says why.
+ */
+const COLUMNS = "id,full_name,role,rm_key,created_at,dorms,tasks";
+const COLUMNS_BEFORE_0029 = "id,full_name,role,rm_key,created_at";
+const lacks0029 = (e: { message?: string } | null) =>
+  Boolean(e && /dorms|tasks/.test(e.message ?? "") && /column|schema cache/i.test(e.message ?? ""));
+const NEEDS_0029 =
+  "This database does not have 0029_user_access.sql applied yet, so dormitories and tasks cannot be saved.";
+
+/** "JPD1 and BSD · First reminder, Calls", for the audit trail. */
+const said = (a: Access) => `${describeDorms(a)} · ${describeTasks(a)}`;
+
 export async function GET(request: Request) {
   const g = await gate(request);
   if ("error" in g) return g.error;
   const { db, who } = g;
 
-  const profiles = await db.from("profiles").select("id,full_name,role,rm_key,created_at");
+  let profiles = await db.from("profiles").select(COLUMNS);
+  /* Whether this database can hold dormitories and tasks, for the screen. */
+  let accessStored = true;
+  if (lacks0029(profiles.error)) {
+    profiles = await db.from("profiles").select(COLUMNS_BEFORE_0029);
+    accessStored = false;
+  }
   if (profiles.error) {
     return NextResponse.json(
       { ok: false, error: "Could not read the logins.", detail: profiles.error.message },
@@ -81,12 +118,14 @@ export async function GET(request: Request) {
     if (data.users.length < 200) break;
   }
 
-  const users = (profiles.data ?? [])
+  const users = ((profiles.data ?? []) as unknown as Record<string, unknown>[])
     .map((p) => ({
       id: p.id as string,
       name: (p.full_name as string | null) ?? "",
       role: ROLE_FROM_DB[p.role as string] ?? null,
       manager: (p.rm_key as string | null) ?? null,
+      /* As stored, and for an administrator always everything. */
+      access: isRestrictable(ROLE_FROM_DB[p.role as string] ?? null) ? accessFromRow(p) : FULL_ACCESS,
       email: accounts.get(p.id as string)?.email ?? null,
       lastSignIn: accounts.get(p.id as string)?.lastSignIn ?? null,
       off: accounts.get(p.id as string)?.off ?? false,
@@ -94,7 +133,7 @@ export async function GET(request: Request) {
     }))
     .sort((a, b) => Number(a.off) - Number(b.off) || a.name.localeCompare(b.name));
 
-  return NextResponse.json({ ok: true, users, mayGrantSuperAdmin: who.role === "super-admin" });
+  return NextResponse.json({ ok: true, users, mayGrantSuperAdmin: who.role === "super-admin", accessStored });
 }
 
 /** Add a login: name, email, role, a manager's book for an RM, and a first password. */
@@ -103,7 +142,7 @@ export async function POST(request: Request) {
   if ("error" in g) return g.error;
   const { db, who } = g;
 
-  let body: { name?: unknown; email?: unknown; role?: unknown; manager?: unknown; password?: unknown };
+  let body: { name?: unknown; email?: unknown; role?: unknown; manager?: unknown; password?: unknown; access?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -121,6 +160,10 @@ export async function POST(request: Request) {
   if (role === "super-admin" && who.role !== "super-admin") return bad("Only a super admin can create a super admin.", 403);
   if (role === "RM" && !manager) return bad("A relationship manager needs the manager name the report uses.");
   if (password.length < 10) return bad("The first password must be at least 10 characters.");
+  /* Checked before the login exists, so a refused choice creates nothing. */
+  const access = cleanAccess(body.access ?? null, role);
+  if (!access.ok) return bad(access.error);
+  const narrowed = access.access.dorms !== null || access.access.tasks !== null;
 
   const made = await db.auth.admin.createUser({
     email,
@@ -133,20 +176,28 @@ export async function POST(request: Request) {
     return bad(taken ? "Somebody already has a login with that address." : made.error?.message ?? "Could not create the login.", taken ? 409 : 502);
   }
 
-  /* The sign-up trigger made a CSD profile; this sets what was asked for. */
-  const set = await db
-    .from("profiles")
-    .upsert({ id: made.data.user.id, full_name: name, role: ROLE_TO_DB[role], rm_key: role === "RM" ? manager : null });
+  /* The sign-up trigger made a CSD profile; this sets what was asked for.
+     The 0029 columns go only when something was narrowed, so a database
+     without them can still create an ordinary login. */
+  const set = await db.from("profiles").upsert({
+    id: made.data.user.id,
+    full_name: name,
+    role: ROLE_TO_DB[role],
+    rm_key: role === "RM" ? manager : null,
+    ...(narrowed ? accessForRow(access.access) : {}),
+  });
   if (set.error) {
     await db.auth.admin.deleteUser(made.data.user.id);
-    return bad(`The login was not created: ${set.error.message}`, 502);
+    return bad(lacks0029(set.error) ? NEEDS_0029 : `The login was not created: ${set.error.message}`, 502);
   }
   await db.from("audit_log").insert({
     actor: who.userId,
     actor_name: who.email ?? who.role,
     action: "user.create",
-    subject: `${name} (${email}) as ${role}${role === "RM" ? ` for ${manager}` : ""}`,
-    meta: { id: made.data.user.id, role, manager },
+    subject:
+      `${name} (${email}) as ${role}${role === "RM" ? ` for ${manager}` : ""}` +
+      (narrowed ? `; ${said(access.access)}` : ""),
+    meta: { id: made.data.user.id, role, manager, access: access.access },
   });
   return NextResponse.json({ ok: true, id: made.data.user.id });
 }
@@ -157,16 +208,28 @@ export async function PATCH(request: Request) {
   if ("error" in g) return g.error;
   const { db, who } = g;
 
-  let body: { id?: unknown; name?: unknown; role?: unknown; manager?: unknown; off?: unknown; password?: unknown };
+  let body: {
+    id?: unknown;
+    name?: unknown;
+    role?: unknown;
+    manager?: unknown;
+    off?: unknown;
+    password?: unknown;
+    access?: unknown;
+  };
   try {
     body = await request.json();
   } catch {
     return bad("The request was not JSON.");
   }
   const id = String(body.id ?? "");
-  const current = await db.from("profiles").select("id,full_name,role,rm_key").eq("id", id).maybeSingle();
+  let current = await db.from("profiles").select("id,full_name,role,rm_key,dorms,tasks").eq("id", id).maybeSingle();
+  const accessStored = !lacks0029(current.error);
+  if (!accessStored) current = await db.from("profiles").select("id,full_name,role,rm_key").eq("id", id).maybeSingle();
   if (current.error || !current.data) return bad("There is no such login.", 404);
-  const theirRole = ROLE_FROM_DB[current.data.role as string];
+  const row = current.data as unknown as Record<string, unknown>;
+  const theirRole = ROLE_FROM_DB[row.role as string];
+  const theirAccess = accessFromRow(row);
 
   if (theirRole === "super-admin" && who.role !== "super-admin") {
     return bad("Only a super admin can change a super admin.", 403);
@@ -188,10 +251,36 @@ export async function PATCH(request: Request) {
       actor: who.userId,
       actor_name: who.email ?? who.role,
       action: "user.password",
-      subject: current.data.full_name as string,
+      subject: row.full_name as string,
       meta: { id },
     });
     return NextResponse.json({ ok: true });
+  }
+
+  /*
+   * Which dormitories and tasks (0029). Its own request, like a password, so
+   * changing somebody's access never touches their role by accident, and
+   * refused for an administrator rather than stored and ignored: a setting
+   * that does nothing should not look as though it has been made.
+   */
+  if (body.access !== undefined) {
+    if (!accessStored) return bad(NEEDS_0029, 409);
+    if (!isRestrictable(theirRole)) {
+      return bad("Administrators always see every dormitory and every task, so there is nothing to narrow.");
+    }
+    if (id === who.userId) return bad("You cannot change your own dormitories or tasks.", 403);
+    const access = cleanAccess(body.access, theirRole!);
+    if (!access.ok) return bad(access.error);
+    const r = await db.from("profiles").update(accessForRow(access.access)).eq("id", id);
+    if (r.error) return bad(r.error.message, 502);
+    await db.from("audit_log").insert({
+      actor: who.userId,
+      actor_name: who.email ?? who.role,
+      action: "user.access",
+      subject: `${row.full_name as string}: ${said(access.access)}`,
+      meta: { id, before: theirAccess, after: access.access },
+    });
+    return NextResponse.json({ ok: true, access: access.access });
   }
 
   if (typeof body.off === "boolean") {
@@ -202,7 +291,7 @@ export async function PATCH(request: Request) {
       actor: who.userId,
       actor_name: who.email ?? who.role,
       action: body.off ? "user.off" : "user.on",
-      subject: current.data.full_name as string,
+      subject: row.full_name as string,
       meta: { id },
     });
     return NextResponse.json({ ok: true });
@@ -213,14 +302,27 @@ export async function PATCH(request: Request) {
   if (id === who.userId && role !== theirRole) return bad("You cannot change your own role.", 403);
   if (role === "super-admin" && who.role !== "super-admin") return bad("Only a super admin can make a super admin.", 403);
   const manager =
-    body.manager === undefined ? (current.data.rm_key as string | null) : String(body.manager ?? "").trim() || null;
+    body.manager === undefined ? (row.rm_key as string | null) : String(body.manager ?? "").trim() || null;
   if (role === "RM" && !manager) return bad("A relationship manager needs the manager name the report uses.");
-  const name = body.name === undefined ? (current.data.full_name as string) : String(body.name).trim();
+  const name = body.name === undefined ? (row.full_name as string) : String(body.name).trim();
   if (!name) return bad("Give the person's name.");
 
+  /*
+   * A new role keeps the dormitories and drops the tasks it cannot do, so the
+   * screen shows what is stored; an administrator is never narrowed, so both
+   * are cleared. Only written when the database has the columns and something
+   * changes, so an ordinary role change works on a database without 0029.
+   */
+  const kept = accessForRole(theirAccess, role);
+  const accessChanged = accessStored && JSON.stringify(kept) !== JSON.stringify(theirAccess);
   const r = await db
     .from("profiles")
-    .update({ full_name: name, role: ROLE_TO_DB[role], rm_key: role === "RM" ? manager : null })
+    .update({
+      full_name: name,
+      role: ROLE_TO_DB[role],
+      rm_key: role === "RM" ? manager : null,
+      ...(accessChanged ? accessForRow(kept) : {}),
+    })
     .eq("id", id);
   if (r.error) return bad(r.error.message, 502);
   await db.from("audit_log").insert({

@@ -1,39 +1,34 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
-import {
-  Template,
-  saveTemplate,
-  useStore,
-} from "@/lib/store";
 import { useSession, useToast } from "@/lib/session";
 import { REVENUE_RULES } from "@/lib/revenue-rules";
 import { RECIPIENT_KIND_LABEL, type Recipient } from "@/lib/dispatch";
 import { useRecipients } from "@/lib/use-recipients";
 import { useDataset } from "@/lib/dataset";
-import { reminderDatesFor, sane } from "@/lib/reminder-timing";
+import { MAX_MIN_AMOUNT, reminderDatesFor, sane } from "@/lib/reminder-timing";
 import { useReminderWindow } from "@/lib/use-reminder-window";
 import { useRules } from "@/lib/use-rules";
 import type { BusinessRules } from "@/lib/rules";
 import {
   Card,
   CardHeader,
-  Modal,
   Skeleton,
   StatusBadge,
   TableSkeleton,
   Tag,
 } from "@/components/ui";
 import { MailAccounts } from "@/components/MailAccounts";
+import { LetterWordingEditor } from "@/components/LetterWordingEditor";
+import { can } from "@/lib/auth";
 
 type Tab = "mailbox" | "timing" | "fees" | "wording" | "recipients" | "charges";
 
 export default function SettingsPage() {
-  const store = useStore();
-  const { window: reminderDays, source: timingSource } = useReminderWindow();
-  const { canAct } = useSession();
-  const [editing, setEditing] = useState<Template | null>(null);
+  /* Report recipients are a setting: edit-settings, not the reminder
+     permission it used to ride on, which a CSD officer holds. */
+  const { can: mayDo, role } = useSession();
+  const canAct = mayDo("edit-settings");
   const [tab, setTab] = useState<Tab>("mailbox");
   /* The managers are the ones in the report, not a fixed pair. */
   const ds = useDataset();
@@ -46,6 +41,7 @@ export default function SettingsPage() {
     { key: "mailbox", label: "Mailbox" },
     { key: "timing", label: "Reminder timing" },
     { key: "fees", label: "Fees and reports" },
+    { key: "wording", label: "Email wording" },
     { key: "recipients", label: "Report recipients" },
     { key: "charges", label: "Charge types" },
   ];
@@ -169,151 +165,9 @@ export default function SettingsPage() {
       ) : null}
 
       {/* ---------------------------------------------------------- wording */}
-      {tab === "wording" ? (
-      <Card>
-        <CardHeader
-          title="Email wording"
-          hint="The wording used when an officer sends a letter from Reminder Emails."
-        />
-        {/* The browser keeps this wording and the 9am run does not read it,
-            so the way to change an automatic letter is said here. */}
-        <div className="border-b border-line-hair bg-accent-wash px-4 py-3 text-xs leading-relaxed text-ink-secondary sm:px-5">
-          The 9am run sends MES&apos;s standard letters. To change what one
-          tenant&apos;s automatic letter says, press <b>Edit letter</b> beside
-          them on{" "}
-          <Link href="/reminders" className="font-medium text-accent-text underline underline-offset-2">
-            Reminder Emails
-          </Link>
-          .
-        </div>
-        <ul className="divide-y divide-line-grid">
-          {store.templates.map((t) => (
-            <li key={t.id} className="flex flex-wrap gap-4 px-5 py-3.5">
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium text-ink">{t.name}</span>
-                  {/* The two reminders go out by billing date now, so their tag
-                      says when in those terms. A saved template can still carry
-                      "7th of the month" from before; that text is no longer true. */}
-                  {timingSource === "loading" && (t.id === "reminder-7th" || t.id === "final-21st") ? (
-                    <Skeleton className="h-5 w-32 rounded-md" />
-                  ) : (
-                    <Tag>
-                      {t.id === "reminder-7th"
-                        ? `${reminderDays.first} days after billing`
-                        : t.id === "final-21st"
-                          ? `${reminderDays.final} days after billing`
-                          : t.trigger}
-                    </Tag>
-                  )}
-                </div>
-                <p className="mt-1 truncate text-xs text-ink-secondary">
-                  {t.subject}
-                </p>
-              </div>
-              <button
-                type="button"
-                disabled={!canAct}
-                onClick={() => setEditing(t)}
-                className="shrink-0 self-start rounded-md border border-line-strong px-3 py-1.5 text-xs font-medium text-ink hover:border-accent hover:text-accent-text disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                Edit wording
-              </button>
-            </li>
-          ))}
-        </ul>
-      </Card>
-      ) : null}
-
-      {editing ? (
-        <TemplateEditor template={editing} onClose={() => setEditing(null)} />
-      ) : null}
+      {tab === "wording" ? <LetterWordingEditor canEdit={can(role, "edit-templates")} /> : null}
 
     </div>
-  );
-}
-
-function TemplateEditor({
-  template,
-  onClose,
-}: {
-  template: Template;
-  onClose: () => void;
-}) {
-  const { notify } = useToast();
-  const [subject, setSubject] = useState(template.subject);
-  const [body, setBody] = useState(template.body);
-
-  return (
-    <Modal wide title={`Edit: ${template.name}`} onClose={onClose}>
-      <div className="space-y-4">
-        <div className="rounded border border-line-hair bg-surface-alt px-3 py-2.5">
-          <p className="text-[11px] font-medium text-ink-secondary">
-            Type these anywhere and they are filled in for each tenant
-          </p>
-          <div className="mt-1.5 flex flex-wrap gap-1.5">
-            {[
-              ["{{company}}", "company name"],
-              ["{{code}}", "customer code"],
-              ["{{property}}", "dormitory"],
-              ["{{amount}}", "amount owed"],
-              ["{{overdue}}", "overdue amount"],
-              ["{{today}}", "today's date"],
-              ["{{dueBy}}", "pay-by date"],
-            ].map(([v, means]) => (
-              <span key={v} className="inline-flex items-center gap-1 rounded-full border border-line-hair bg-surface px-2 py-0.5 text-[11px]">
-                <code className="text-accent-text">{v}</code>
-                <span className="text-ink-muted">{means}</span>
-              </span>
-            ))}
-          </div>
-        </div>
-
-        <label className="block">
-          <span className="mb-1.5 block text-xs font-medium text-ink-secondary">
-            Subject line
-          </span>
-          <input
-            value={subject}
-            onChange={(e) => setSubject(e.target.value)}
-            className="w-full rounded-md border border-line-strong bg-surface px-3 py-2 text-sm text-ink"
-          />
-        </label>
-
-        <label className="block">
-          <span className="mb-1.5 block text-xs font-medium text-ink-secondary">
-            Message
-          </span>
-          <textarea
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            rows={14}
-            className="w-full rounded-md border bg-surface px-3 py-2 text-sm leading-relaxed text-ink"
-          />
-        </label>
-
-        <div className="flex items-center justify-end gap-2 border-t border-line-hair pt-4">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-md border border-line-hair px-4 py-2 text-sm text-ink-secondary hover:border-line-strong hover:text-ink"
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              saveTemplate({ ...template, subject, body });
-              notify(`${template.name} saved`);
-              onClose();
-            }}
-            className="rounded-md border border-accent bg-accent px-4 py-2 text-sm font-medium text-accent-ink"
-          >
-            Save wording
-          </button>
-        </div>
-      </div>
-    </Modal>
   );
 }
 
@@ -347,6 +201,9 @@ function ReminderTiming() {
   const [countFrom, setCountFrom] = useState<"each" | "newest" | null>(null);
   const [lateDays, setLateDays] = useState("");
   const [finalWithoutFirst, setFinalWithoutFirst] = useState<boolean | null>(null);
+  /* The smallest sum worth a reminder (November). "": as stored. */
+  const [minAmount, setMinAmount] = useState("");
+  const [minAgainst, setMinAgainst] = useState<"letter" | "balance" | null>(null);
   const [saving, setSaving] = useState(false);
 
   /* The inputs start from whatever the server holds, once it has answered. */
@@ -355,17 +212,23 @@ function ReminderTiming() {
   const shownFinal = final === "" && loaded ? String(held.window.final) : final;
 
   const shownLate = lateDays === "" && loaded ? String(held.window.lateDays) : lateDays;
+  const shownMin = minAmount === "" && loaded ? String(held.window.minAmount) : minAmount;
   const draft = {
     first: Number(shownFirst),
     final: Number(shownFinal),
     countFrom: countFrom ?? held.window.countFrom,
     lateDays: Number(shownLate),
     finalWithoutFirst: finalWithoutFirst ?? held.window.finalWithoutFirst,
+    minAmount: Number(shownMin),
+    minAgainst: minAgainst ?? held.window.minAgainst,
   };
+  const minValid =
+    shownMin !== "" && Number.isFinite(draft.minAmount) && draft.minAmount >= 0 && draft.minAmount <= MAX_MIN_AMOUNT;
   const valid =
     Number.isFinite(draft.first) && Number.isFinite(draft.final) &&
     draft.first >= 0 && draft.final >= 0 && shownFirst !== "" && shownFinal !== "" &&
-    Number.isFinite(draft.lateDays) && draft.lateDays >= 0 && draft.lateDays <= 30 && shownLate !== "";
+    Number.isFinite(draft.lateDays) && draft.lateDays >= 0 && draft.lateDays <= 30 && shownLate !== "" &&
+    minValid;
   const backwards = valid && draft.final < draft.first;
   const changed =
     valid &&
@@ -373,7 +236,9 @@ function ReminderTiming() {
       draft.final !== held.window.final ||
       draft.countFrom !== held.window.countFrom ||
       draft.lateDays !== held.window.lateDays ||
-      draft.finalWithoutFirst !== held.window.finalWithoutFirst);
+      draft.finalWithoutFirst !== held.window.finalWithoutFirst ||
+      draft.minAmount !== held.window.minAmount ||
+      draft.minAgainst !== held.window.minAgainst);
 
   /* The example follows what is typed, so the effect is visible before saving. */
   const example = valid ? reminderDatesFor(`${new Date().getFullYear()}-08-15`, sane(draft)) : null;
@@ -393,9 +258,13 @@ function ReminderTiming() {
     setCountFrom(null);
     setLateDays("");
     setFinalWithoutFirst(null);
+    setMinAmount("");
+    setMinAgainst(null);
     notify(
       "Reminder timing saved",
-      `First reminder ${draft.first} days after billing, final notice ${draft.final}. The next nine o'clock run uses these.`,
+      `First reminder ${draft.first} ${draft.first === 1 ? "day" : "days"} after billing, final notice ${draft.final}` +
+        (draft.minAmount > 0 ? `, nothing under SGD ${draft.minAmount.toLocaleString("en-SG")}` : "") +
+        ". The next nine o'clock run uses these.",
     );
   }
 
@@ -497,6 +366,46 @@ function ReminderTiming() {
             />
             <span className="text-ink-muted">days after (0: each letter on its day only)</span>
           </label>
+          {/* The minimum (November): a reminder for less is not sent, by the
+              9am run or from Reminder Emails, and the lists say so. */}
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="reminder-min" className="w-full font-medium sm:w-60">
+              Do not send a reminder for less than
+            </label>
+            <span className="flex items-center gap-1.5">
+              <span className="text-ink-muted">SGD</span>
+              <input
+                id="reminder-min"
+                type="number"
+                min={0}
+                max={MAX_MIN_AMOUNT}
+                step={100}
+                value={shownMin}
+                disabled={!mayEdit}
+                onChange={(e) => setMinAmount(e.target.value)}
+                className="w-28 rounded-md border bg-surface px-2.5 py-1.5 text-sm text-ink disabled:opacity-50"
+              />
+            </span>
+            <select
+              aria-label="What the minimum is measured against"
+              value={draft.minAgainst}
+              disabled={!mayEdit || draft.minAmount <= 0}
+              onChange={(e) => setMinAgainst(e.target.value as "letter" | "balance")}
+              className="rounded-md border bg-surface px-2.5 py-1.5 text-sm text-ink disabled:opacity-50"
+            >
+              <option value="letter">in the reminder itself</option>
+              <option value="balance">owed by the tenant in all</option>
+            </select>
+            <span className="w-full text-[11px] text-ink-muted sm:pl-[15.5rem]">
+              {!minValid
+                ? `Enter an amount from 0 to ${MAX_MIN_AMOUNT.toLocaleString("en-SG")}.`
+                : draft.minAmount > 0
+                  ? draft.minAgainst === "balance"
+                    ? "A tenant who owes less than this in all is not sent a reminder."
+                    : "A reminder that would ask for less than this is not sent. The tenant still gets one for any bill above it."
+                  : "0: every reminder goes, whatever it asks for."}
+            </span>
+          </div>
           <label className="flex items-start gap-2">
             <input
               type="checkbox"

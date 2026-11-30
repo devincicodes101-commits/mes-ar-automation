@@ -44,14 +44,17 @@ import { accountsFromRows } from "../src/lib/from-database.ts";
 import { checkUpload } from "../src/lib/upload-checks.ts";
 import { linkContacts } from "../src/lib/pipeline.ts";
 import {
+  DEFAULT_REMINDER_DAYS,
+  MAX_MIN_AMOUNT,
   lettersToWrite,
   linesByAccount,
   remindersDueOn,
   reminderDatesFor,
   sane,
+  underMinimum,
 } from "../src/lib/reminder-timing.ts";
 import { feeCountsByTenant, settledFees } from "../src/lib/store.ts";
-import { deliveredOnly } from "../src/lib/store.ts";
+import { billingMonthsOf, deliveredOnly } from "../src/lib/store.ts";
 import { letterDelivery, runNeedsAttention } from "../src/lib/schedule.ts";
 import { callListOn, calledThisRound } from "../src/lib/call-list.ts";
 import { letterCovers, letterPosition, sentReminders } from "../src/lib/reminder-timing.ts";
@@ -2431,6 +2434,87 @@ check("the pace can be set on Vercel without a code change",
 const twoParts = letterDelivery({ lettersWritten: 127, lettersSent: 120, lettersBlocked: 0, lettersFailed: 0,
   lettersDeferred: 7, part: 2, sentEarlier: 115 });
 check("a morning in two parts reports both parts", `${twoParts?.parts}/${twoParts?.sentEarlier}/${twoParts?.sent}`, "2/115/120");
+
+/*
+ * "Allow min AR limit for reminder alerts, e.g. $1,000, that can be set by
+ * the administrator" (November). A reminder for less is held back, by the
+ * 9am run and the screens alike, because both decide through lettersToWrite.
+ * Off unless somebody sets it, so turning the build on stops nothing.
+ */
+section("A minimum below which no reminder goes");
+
+check("there is no minimum until somebody sets one", DEFAULT_REMINDER_DAYS.minAmount, 0);
+check("a window stored before the minimum existed has none", sane({ first: 23, final: 37 }).minAmount, 0);
+check("and measures the letter by default", sane({ first: 23, final: 37 }).minAgainst, "letter");
+check("a negative minimum is no minimum", sane({ first: 23, final: 37, minAmount: -5 }).minAmount, 0);
+check("an unreadable one is no minimum, not a block on every letter",
+      sane({ first: 23, final: 37, minAmount: Number("abc") }).minAmount, 0);
+check("it is kept to the cent", sane({ first: 23, final: 37, minAmount: 999.999 }).minAmount, 1000);
+check("and held under the ceiling", sane({ first: 23, final: 37, minAmount: 10_000_000 }).minAmount, MAX_MIN_AMOUNT);
+
+const MIN = { first: 23, final: 37, minAmount: 1000 };
+check("under the minimum is under", underMinimum(999.99, 5000, MIN), true);
+check("exactly the minimum still goes", underMinimum(1000, 5000, MIN), false);
+check("compared in cents, so 999.999 is not under 1,000", underMinimum(999.999, 5000, MIN), false);
+check("no minimum, nothing is under", underMinimum(1, 1, { first: 23, final: 37 }), false);
+check("measured against the balance: a small letter to a big debtor goes",
+      underMinimum(300, 5000, { ...MIN, minAgainst: "balance" }), false);
+check("and a small debtor is held whatever the letter",
+      underMinimum(300, 800, { ...MIN, minAgainst: "balance" }), true);
+
+/* Through lettersToWrite, as the run and the Reminder Emails screen use it. */
+const owes = (total: number) => ({ id: "m", companyName: "M", total }) as never;
+const oneBill = (iso: string, amount: number) => () => [{ date: iso, dueDate: null, openBalance: amount }] as never;
+const decideMin = (amount: number, total: number, w: Parameters<typeof lettersToWrite>[2]) =>
+  lettersToWrite(remindersDueOn([owes(total)], oneBill("2026-08-15", amount), "2026-09-07", w), [], w);
+
+const held999 = decideMin(999, 999, MIN);
+check("a first reminder for $999 under a $1,000 minimum is not written", held999.write.length, 0);
+check("it is held, marked as the minimum", held999.held[0]?.reason, "minimum");
+check("and says the figure and the minimum",
+      held999.held[0]?.why, "the first reminder would ask for SGD 999.00, under the SGD 1,000.00 minimum on Settings");
+check("$1,000 under the same minimum is written", decideMin(1000, 1000, MIN).write.length, 1);
+check("with no minimum, $5 is written as before", decideMin(5, 5, { first: 23, final: 37 }).write.length, 1);
+check("the final notice is held the same way",
+      lettersToWrite(remindersDueOn([owes(400)], oneBill("2026-08-15", 400), "2026-09-21", MIN), [], MIN).held[0]?.reason,
+      "minimum");
+check("against the balance: a $300 bill to a tenant owing $5,000 goes",
+      decideMin(300, 5000, { ...MIN, minAgainst: "balance" }).write.length, 1);
+check("against the letter: the same bill is held",
+      decideMin(300, 5000, MIN).write.length, 0);
+check("a held letter for the balance says the balance",
+      decideMin(300, 800, { ...MIN, minAgainst: "balance" }).held[0]?.why,
+      "owes SGD 800.00 in all, under the SGD 1,000.00 minimum on Settings");
+
+/* Two bills that fall due on one morning go as one letter, and it is that
+   letter's figure the tenant reads, so the minimum is judged on the sum. */
+const twoSmall = () =>
+  [
+    { date: "2026-08-14", dueDate: null, openBalance: 600 },
+    { date: "2026-08-15", dueDate: null, openBalance: 600 },
+  ] as never;
+const LATE = { ...MIN, lateDays: 1 };
+const together = lettersToWrite(remindersDueOn([owes(1200)], twoSmall, "2026-09-07", LATE), [], LATE);
+check("two $600 bills due the same morning make one $1,200 letter",
+      `${together.write.length}/${together.write[0]?.amount}`, "1/1200");
+check("which clears a $1,000 minimum neither bill would alone", together.held.length, 0);
+check("the due reminder carries the tenant's balance for the comparison",
+      remindersDueOn([owes(4321)], oneBill("2026-08-15", 10), "2026-09-07", MIN)[0]?.balance, 4321);
+
+section("Sent letters by billing month");
+
+/* The month a letter chases is the month of the bill it lists, not the month
+   it was posted: October's bill reminded in November is October's. */
+check("one bill: its own month",
+      billingMonthsOf({ billedOn: ["2026-10-15"] }).join(","), "2026-10");
+check("two bills in one month count once",
+      billingMonthsOf({ billedOn: ["2026-10-15", "2026-10-22"] }).join(","), "2026-10");
+check("bills from several months: each, oldest first",
+      billingMonthsOf({ billedOn: ["2026-09-15", "2026-08-19", "2026-08-15"] }).join(","), "2026-08,2026-09");
+check("no billing dates recorded: no month",
+      billingMonthsOf({ billedOn: undefined }).length, 0);
+check("an unreadable date is left out rather than guessed",
+      billingMonthsOf({ billedOn: ["15/10/2026", "2026-11-03"] }).join(","), "2026-11");
 
 console.log(failures === 0 ? "\nALL CHECKS PASS\n" : `\n${failures} FAILED\n`);
 process.exit(failures === 0 ? 0 : 1);

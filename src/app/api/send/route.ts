@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 
-import { identify, mayUpload } from "@/lib/api-auth";
+import { callerCan, callerMaySend, identify } from "@/lib/api-auth";
+import { can } from "@/lib/auth";
 import { serverSupabase } from "@/lib/supabase-server";
+import { ownsTenants } from "@/lib/scope-server";
 import { connector, send, sendingStatus, type Letter } from "@/lib/mail";
 
 /**
@@ -16,10 +18,12 @@ import { connector, send, sendingStatus, type Letter } from "@/lib/mail";
  * sends nothing looks exactly like a system that is working, so the answer to
  * "why did nobody get the reminder" is a URL rather than a log file.
  *
- * POST sends. Who may: the same roles that may upload, because writing to a
- * tenant about money is at least as consequential as replacing a month's
- * figures, and a relationship manager who cannot do the second should not be
- * able to do the first.
+ * POST sends. Who may: the roles that may send reminders - CSD and the
+ * administrators, the same roles that may upload, because writing to a tenant
+ * about money is at least as consequential as replacing a month's figures -
+ * and, since 0029, only the letters and the dormitories an administrator gave
+ * that login. Checked for every letter before any of them goes, so a batch
+ * is sent whole or refused whole.
  *
  * ---------------------------------------------------------------------------
  * Every send is recorded, including the ones that did not happen
@@ -76,7 +80,7 @@ export async function POST(request: Request) {
   if (!who.ok) {
     return NextResponse.json({ ok: false, error: who.error }, { status: who.status });
   }
-  if (!mayUpload(who.caller)) {
+  if (!can(who.caller.role, "send-reminders")) {
     return NextResponse.json(
       {
         ok: false,
@@ -111,6 +115,13 @@ export async function POST(request: Request) {
   }
 
   if (body.test?.to) {
+    /* A test letter to a person, not a tenant: any reminder task will do. */
+    if (!callerCan(who.caller, "send-reminders")) {
+      return NextResponse.json(
+        { ok: false, error: "Your login has not been given a reminder to send. Ask an administrator." },
+        { status: 403 },
+      );
+    }
     const outcome = await send(db, who.caller.userId, {
       to: [body.test.to],
       subject: "Test message from the MES AR system",
@@ -136,6 +147,32 @@ export async function POST(request: Request) {
       { ok: false, error: "Send a test address, or one or more letters." },
       { status: 400 },
     );
+  }
+
+  /*
+   * Every letter is this login's to send, before any of them goes.
+   *
+   * Which letter: a first reminder needs the First reminder task, a final
+   * notice Final notice, a promise confirmation Payment promises. Which
+   * tenant: one in a dormitory this login was given. The screens only offer
+   * what is allowed; this is where it is enforced, because the list in this
+   * request came from the caller.
+   */
+  const notMine = letters.find((l) => !callerMaySend(who.caller, l.templateId ?? null));
+  if (notMine) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error:
+          `Your login has not been given ${notMine.templateName ? `the ${notMine.templateName.toLowerCase()}` : "this letter"}, ` +
+          "so nothing was sent. Ask an administrator.",
+      },
+      { status: 403 },
+    );
+  }
+  const theirs = await ownsTenants(db, who.caller, letters.map((l) => l.tenantId));
+  if (!theirs.ok) {
+    return NextResponse.json({ ok: false, error: theirs.error }, { status: 403 });
   }
 
   const results: {

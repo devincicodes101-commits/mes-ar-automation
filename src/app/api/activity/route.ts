@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { identify } from "@/lib/api-auth";
+import { callerCan, callerMaySend, identify } from "@/lib/api-auth";
 import { can, type Capability } from "@/lib/auth";
 import { serverSupabase } from "@/lib/supabase-server";
 import { hideRecipients, ownsTenant, visibleTenantIds } from "@/lib/scope-server";
@@ -70,6 +70,15 @@ export async function GET(request: Request) {
     return NextResponse.json({ ok: false, error: allowed.error }, { status: 502 });
   }
   const only = allowed.ids;
+  /*
+   * The dormitories this caller was given, if an administrator narrowed them
+   * (0029). Filtered through the tenant each row belongs to, inside the
+   * query, rather than as a list of tenant ids: a dormitory can hold hundreds
+   * of tenants, and that many ids in a URL is a request the gateway may
+   * refuse. A manager's book is small, so theirs stays a list of ids.
+   */
+  const dorms = who.caller.access.dorms;
+  const withName = dorms === null ? WITH_NAME : "tenants!inner(company_name,property_code)";
   /* Applied in the query rather than after it, so the rows never leave the
      database. Filtering afterwards would still read them, and at MES's size
      would still meet PostgREST's thousand-row ceiling on somebody else's
@@ -79,8 +88,12 @@ export async function GET(request: Request) {
      instantiation is excessively deep"; the shape is proved by the four call
      sites below rather than by the type. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const mine = (q: any) =>
-    only === null ? q : q.in("tenant_id", Array.from(only));
+  const mine = (q: any) => {
+    let out = q;
+    if (only !== null && who.caller.role === "RM") out = out.in("tenant_id", Array.from(only));
+    if (dorms !== null) out = out.in("tenants.property_code", dorms);
+    return out;
+  };
 
   /*
    * Read in pages, because PostgREST stops at a thousand rows and says
@@ -119,20 +132,20 @@ export async function GET(request: Request) {
       .from("calls")
       .select(
         "id,tenant_id,period,called_at,reached,outcome,promised_amount," +
-          `promised_date,next_action_date,aging_bucket,deduction_fail_date,notes,${WITH_NAME}`,
+          `promised_date,next_action_date,aging_bucket,deduction_fail_date,notes,${withName}`,
       )
       .order("called_at", { ascending: false }).order("id", { ascending: true }))),
     everything(() => mine(db
       .from("promises")
       .select(
-        `id,tenant_id,amount,promised_for,source,created_at,confirmation_sent_at,${WITH_NAME}`,
+        `id,tenant_id,amount,promised_for,source,created_at,confirmation_sent_at,${withName}`,
       )
       .order("created_at", { ascending: false }).order("id", { ascending: true }))),
     everything(() => mine(db
       .from("emails_sent")
       .select(
         "id,tenant_id,template_id,template_name,subject,body,recipients," +
-          `sent_at,was_simulated,period,billed_on,${WITH_NAME}`,
+          `sent_at,was_simulated,period,billed_on,${withName}`,
       )
       .order("sent_at", { ascending: false }).order("id", { ascending: true }))),
     /*
@@ -149,7 +162,7 @@ export async function GET(request: Request) {
      */
     everything(() => mine(db
       .from("late_fees")
-      .select(`id,tenant_id,period,amount,raised_at,${WITH_NAME}`)
+      .select(`id,tenant_id,period,amount,raised_at,${withName}`)
       .order("raised_at", { ascending: false }).order("id", { ascending: true }))),
   ]);
 
@@ -259,16 +272,45 @@ export async function POST(request: Request) {
     "late-fee": "raise-late-fees",
   };
   const needed = body.kind ? NEEDS[body.kind] : undefined;
-  if (needed && !can(who.caller.role, needed)) {
+  /*
+   * A promise taken on a call is part of the call. "Agreed to pay" on the
+   * Call List writes the call and the promise together, so an officer given
+   * Calls but not Payment promises may record the one their own call made,
+   * and only that one: a promise from an email reply is the promises task.
+   */
+  const fromCall =
+    body.kind === "promise" && (body.record as { source?: string } | null)?.source === "call";
+  const permitted =
+    !needed ||
+    callerCan(who.caller, needed) ||
+    (fromCall && can(who.caller.role, needed) && callerCan(who.caller, "log-calls"));
+  /* The role, then the tasks an administrator gave this login (0029). */
+  if (!permitted && needed) {
     return NextResponse.json(
       {
         ok: false,
-        error:
-          `A ${who.caller.role} may not do that. Recording this needs the ` +
-          `"${needed}" permission.`,
+        error: can(who.caller.role, needed)
+          ? `Your login has not been given this task. Recording this needs the "${needed}" permission; ask an administrator.`
+          : `A ${who.caller.role} may not do that. Recording this needs the ` +
+            `"${needed}" permission.`,
       },
       { status: 403 },
     );
+  }
+  /*
+   * A letter is one of two reminders, or a promise confirmation, and an
+   * officer may have been given one and not the other: a first reminder
+   * marked "sent by hand" by somebody given only the final notice is refused
+   * here, whatever the screen offered.
+   */
+  if (body.kind === "email") {
+    const templateId = (body.record as { templateId?: string } | null)?.templateId ?? null;
+    if (!callerMaySend(who.caller, templateId)) {
+      return NextResponse.json(
+        { ok: false, error: "Your login has not been given this letter. Ask an administrator." },
+        { status: 403 },
+      );
+    }
   }
 
   if (!body.kind || !body.record) {

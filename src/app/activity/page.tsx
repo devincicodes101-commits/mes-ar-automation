@@ -9,7 +9,7 @@ import { formatSgd } from "@/lib/data";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { Card, CardHeader, EmptyState, Loading, Pagination, StatusBadge } from "@/components/ui";
 import { usePaged } from "@/lib/use-paged";
-import { authHeader } from "@/lib/use-letter-edits";
+import { authHeader } from "@/lib/use-letter-wording";
 import { letterDelivery, runNeedsAttention, type RunLetterSummary } from "@/lib/schedule";
 
 /**

@@ -5,7 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ReactNode, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ROLE_LABEL, canOpen, useSession } from "@/lib/session";
+import { ROLE_LABEL, useSession } from "@/lib/session";
+import { isNarrowedAccess } from "@/lib/access";
 import { hydrateFromServer, useDataset, useDatasetState } from "@/lib/dataset";
 import { hydrateActivity, useStore, useSync } from "@/lib/store";
 import { PageSkeleton, Skeleton } from "@/components/ui";
@@ -29,6 +30,12 @@ export const NAV: {
    * one is a single line here.
    */
   hidden?: boolean;
+  /**
+   * A hidden screen that is normally a tab on this other one, shown in the
+   * menu after all for somebody who cannot open the other (0029): an officer
+   * given Payment promises but not Calls has no Call List to find it on.
+   */
+  tabOf?: string;
 }[] = [
   {
     href: "/upload",
@@ -129,6 +136,7 @@ export const NAV: {
     note: "Every promise to pay, and when it is due.",
     /* The Payment promises tab of Call List since 24 October. */
     hidden: true,
+    tabOf: "/calls",
   },
   {
     href: "/late-fees",
@@ -366,7 +374,9 @@ const NOT_FROM_THE_REPORT = ["/schedule", "/activity", "/users", "/access", "/se
 export function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { session, ready, role, scopeNote, signOut } = useSession();
+  /* mayOpen is the role's answer narrowed by this login's tasks (0029):
+     somebody given only Calls is not offered Reminder Emails. */
+  const { session, ready, role, access, scopeNote, signOut, mayOpen } = useSession();
   const ds = useDataset();
   const sync = useSync();
   const store = useStore();
@@ -391,7 +401,9 @@ export function Shell({ children }: { children: ReactNode }) {
 
   // The nav only offers what this role may actually open, so nobody is invited
   // to click into a screen that will refuse them.
-  const visible = NAV.filter((n) => !n.hidden && canOpen(role, n.href));
+  const visible = NAV.filter(
+    (n) => (!n.hidden || (n.tabOf !== undefined && !mayOpen(n.tabOf))) && mayOpen(n.href),
+  );
   const groups = Array.from(new Set(visible.map((n) => n.group)));
 
   // The gate. Anyone without a live session goes to the login page, including
@@ -403,8 +415,8 @@ export function Shell({ children }: { children: ReactNode }) {
       if (pathname !== "/login") router.replace("/login");
       return;
     }
-    if (!canOpen(role, pathname)) router.replace("/");
-  }, [ready, session, role, pathname, router]);
+    if (!mayOpen(pathname)) router.replace("/");
+  }, [ready, session, role, pathname, router, mayOpen]);
 
   /*
    * Load the stored report once somebody is signed in.
@@ -627,7 +639,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
         {/* Says plainly what this role can see, so nobody is left guessing
             why a number differs from a colleague's. */}
-        {role !== "CSD" && role !== "admin" && role !== "super-admin" ? (
+        {(role !== "CSD" && role !== "admin" && role !== "super-admin") || isNarrowedAccess(role, access) ? (
           <div className="border-b border-line-hair bg-surface-alt px-4 py-2 sm:px-6">
             <p className="text-xs text-ink-muted">
               <span className="font-medium text-ink-secondary">
@@ -675,7 +687,7 @@ export function Shell({ children }: { children: ReactNode }) {
           >
             <span className="font-medium text-ink">No report loaded yet.</span>{" "}
             Upload this month&rsquo;s AR report to fill in the figures.{" "}
-            {canOpen(role, "/upload") ? (
+            {mayOpen("/upload") ? (
               <Link href="/upload" className="font-medium text-accent-text underline underline-offset-4">
                 Upload a report
               </Link>
@@ -704,7 +716,7 @@ export function Shell({ children }: { children: ReactNode }) {
             {/* A page this role may not open is never drawn, not even for the
                 moment before the redirect above: typing /settings as CSD
                 showed the settings for a second. */}
-            {!canOpen(role, pathname) ||
+            {!mayOpen(pathname) ||
             (figuresAreFromTheReport && reportPending) ||
             ((figuresAreFromTheReport || pathname === "/activity") && sync.loading && noActivityHere) ? (
               <PageSkeleton />

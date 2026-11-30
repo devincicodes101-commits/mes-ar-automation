@@ -166,6 +166,26 @@ export function deliveredOnly<T extends Pick<SentEmail, "simulated">>(emails: re
   return emails.filter((e) => !e.simulated);
 }
 
+/**
+ * The billing months a letter was about, as YYYY-MM, oldest first.
+ *
+ * Read from the billing dates the letter listed, not from `period`, which
+ * holds the month the letter was posted: a reminder for the bill of 15
+ * October that goes out on 7 November is October's, and MES asked (30
+ * November) to see letters by the billing month they chase.
+ *
+ * Usually one month. A letter can list bills from several months when they
+ * fall due on the same morning, and then it belongs to each of them. Empty
+ * for letters that carry no billing dates: promise confirmations, and
+ * reminders sent before the dates were recorded.
+ */
+export function billingMonthsOf(email: Pick<SentEmail, "billedOn">): string[] {
+  const months = (email.billedOn ?? [])
+    .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+    .map((d) => d.slice(0, 7));
+  return Array.from(new Set(months)).sort();
+}
+
 export interface AuditEntry {
   id: string;
   at: string;
