@@ -20,6 +20,8 @@
  * Graph does not depend on that setting.
  */
 
+import { siteAddress } from "../site-address.ts";
+
 /*
  * Delegated permissions: send as the person who signed in, and nothing else.
  * offline_access is what produces a refresh token, without which the 9am run
@@ -45,8 +47,9 @@ export interface MicrosoftConfig {
 
 export function microsoftConfig(
   env: NodeJS.ProcessEnv = process.env,
+  request?: Request | null,
 ): MicrosoftConfig | { error: string } {
-  const base = (env.APP_URL ?? env.NEXT_PUBLIC_APP_URL ?? "").trim().replace(/\/+$/, "");
+  const base = siteAddress(env, request);
   const clientId = (env.MICROSOFT_CLIENT_ID ?? "").trim();
   const clientSecret = (env.MICROSOFT_CLIENT_SECRET ?? "").trim();
 

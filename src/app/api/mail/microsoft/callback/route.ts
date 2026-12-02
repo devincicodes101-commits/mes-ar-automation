@@ -5,6 +5,7 @@ import { exchange, microsoftConfig } from "@/lib/mail/microsoft-oauth";
 import { plainMicrosoftDenial } from "@/lib/mail/microsoft-config";
 import { readState } from "@/lib/mail/state";
 import { save } from "@/lib/mail/accounts";
+import { siteAddress } from "@/lib/site-address";
 
 /**
  * Where Microsoft sends somebody back to after "Connect Outlook".
@@ -24,8 +25,7 @@ function back(base: string, params: Record<string, string>): NextResponse {
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const base = (process.env.APP_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? url.origin)
-    .replace(/\/+$/, "");
+  const base = siteAddress(process.env, request);
 
   // Cancelled, or an organisation that needs an administrator to approve it.
   const denied = url.searchParams.get("error");
@@ -35,6 +35,16 @@ export async function GET(request: Request) {
       mail: denied === "access_denied" && !/administrator/.test(detail) ? "cancelled" : "failed",
       detail,
     });
+  }
+
+  /*
+   * An administrator approving the app for the whole organisation, from the
+   * admin consent link (1 December: MES's Microsoft 365 may not let staff
+   * approve an outside app themselves). It connects no mailbox and carries no
+   * state, so it must not be read as a failed connection.
+   */
+  if ((url.searchParams.get("admin_consent") ?? "").toLowerCase() === "true") {
+    return back(base, { mail: "approved" });
   }
 
   const code = url.searchParams.get("code");
@@ -50,7 +60,7 @@ export async function GET(request: Request) {
     return back(base, { mail: "failed", detail: (e as Error).message });
   }
 
-  const config = microsoftConfig();
+  const config = microsoftConfig(process.env, request);
   if ("error" in config) return back(base, { mail: "failed", detail: config.error });
 
   const connected = await exchange(config, code);

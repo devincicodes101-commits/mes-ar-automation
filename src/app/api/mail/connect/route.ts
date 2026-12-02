@@ -39,14 +39,14 @@ export async function GET(request: Request) {
 
   // ?provider=microsoft goes to Microsoft; anything else is Google, as before.
   if (new URL(request.url).searchParams.get("provider") === "microsoft") {
-    const ms = microsoftConfig();
+    const ms = microsoftConfig(process.env, request);
     if ("error" in ms) {
       return NextResponse.json({ ok: false, error: ms.error }, { status: 500 });
     }
     return NextResponse.json({ ok: true, url: microsoftConsentUrl(ms, state) });
   }
 
-  const config = await clientFor(db);
+  const config = await clientFor(db, process.env, request);
   if ("error" in config) {
     return NextResponse.json({ ok: false, error: config.error }, { status: 500 });
   }

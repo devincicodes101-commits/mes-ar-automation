@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { identify } from "@/lib/api-auth";
 import { serverSupabase } from "@/lib/supabase-server";
+import { siteAddress } from "@/lib/site-address";
 
 /**
  * The Google OAuth client for this installation.
@@ -32,14 +33,7 @@ function admin(role: string): boolean {
 
 /** The exact string that has to be pasted into the Google credential. */
 function redirectFor(request: Request): string {
-  const base = (
-    process.env.APP_URL ??
-    process.env.NEXT_PUBLIC_APP_URL ??
-    new URL(request.url).origin
-  )
-    .trim()
-    .replace(/\/+$/, "");
-  return `${base}/api/mail/callback`;
+  return `${siteAddress(process.env, request)}/api/mail/callback`;
 }
 
 export async function GET(request: Request) {

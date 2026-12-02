@@ -21,6 +21,7 @@ import {
   type Letter,
 } from "../src/lib/mail/connector.ts";
 import { gmailConfigFromEnv } from "../src/lib/mail/gmail-config.ts";
+import { isLocalAddress, siteAddress } from "../src/lib/site-address.ts";
 import { STANDARD_WORDING, checkWording, renderWording, wordingFromJson } from "../src/lib/letter-wording.ts";
 import { LETTER_BODIES, renderLetter, letterById, type LetterId } from "../src/lib/letters.ts";
 import {
@@ -253,6 +254,49 @@ check("the redirect address is the Microsoft callback, without a double slash",
 check("work, school and personal accounts may sign in by default", okc.tenant, "common");
 check("the tenant can be restricted",
       (mc({ ...ENV_OK, MICROSOFT_TENANT: "organizations" }) as { tenant: string }).tenant, "organizations");
+
+/*
+ * 3 December: the live site carried APP_URL=http://localhost:3000, so every
+ * Connect Outlook sent people to localhost after signing in. A development
+ * address is only ever right for a request from the development machine.
+ */
+console.log("\nThe address Microsoft sends people back to\n");
+
+const LIVE = "https://mes-ar-automation.vercel.app";
+const asked = (origin: string, headers: Record<string, string> = {}) =>
+  new Request(`${origin}/api/mail/connect?provider=microsoft`, { headers });
+const LOCAL_ENV = { MICROSOFT_CLIENT_ID: "id", MICROSOFT_CLIENT_SECRET: "sec", APP_URL: "http://localhost:3000" };
+const mcr = (env: Record<string, string>, request?: Request) =>
+  microsoftConfig(env as NodeJS.ProcessEnv, request) as { redirectUri?: string; error?: string };
+
+check("a real APP_URL is used as it is",
+      siteAddress({ APP_URL: "https://x.test/" } as NodeJS.ProcessEnv, asked(LIVE)), "https://x.test");
+check("a localhost APP_URL is not used for somebody on the live site",
+      mcr(LOCAL_ENV, asked(LIVE)).redirectUri, `${LIVE}/api/mail/microsoft/callback`);
+check("NEXT_PUBLIC_APP_URL set to localhost is treated the same",
+      mcr({ MICROSOFT_CLIENT_ID: "id", MICROSOFT_CLIENT_SECRET: "sec", NEXT_PUBLIC_APP_URL: "http://localhost:3000" }, asked(LIVE)).redirectUri,
+      `${LIVE}/api/mail/microsoft/callback`);
+check("behind Vercel the forwarded host is the address the browser used",
+      siteAddress(LOCAL_ENV as NodeJS.ProcessEnv,
+                  asked("http://internal:3000", { "x-forwarded-host": "mes-ar-automation.vercel.app", "x-forwarded-proto": "https" })),
+      LIVE);
+check("on Vercel's production site its production address wins over a one-off deployment address",
+      siteAddress({ ...LOCAL_ENV, VERCEL_ENV: "production", VERCEL_PROJECT_PRODUCTION_URL: "mes-ar-automation.vercel.app" } as NodeJS.ProcessEnv,
+                  asked("https://mes-ar-automation-abc123.vercel.app")),
+      LIVE);
+check("with no request to go by, Vercel's production address is used",
+      mcr({ ...LOCAL_ENV, VERCEL_ENV: "production", VERCEL_PROJECT_PRODUCTION_URL: "mes-ar-automation.vercel.app" }).redirectUri,
+      `${LIVE}/api/mail/microsoft/callback`);
+check("on the development machine localhost still works",
+      mcr(LOCAL_ENV, asked("http://localhost:3000")).redirectUri, "http://localhost:3000/api/mail/microsoft/callback");
+check("127.0.0.1 counts as the development machine too", isLocalAddress("http://127.0.0.1:3000"), true);
+check("the live address does not", isLocalAddress(LIVE), false);
+check("with no address anywhere it still refuses rather than guessing",
+      "error" in mcr({ MICROSOFT_CLIENT_ID: "id", MICROSOFT_CLIENT_SECRET: "sec" }), true);
+const liveSignIn = new URL(msConsentUrl(mcr(LOCAL_ENV, asked(LIVE)) as Exclude<ReturnType<typeof microsoftConfig>, { error: string }>, "S"));
+check("the Microsoft sign-in link carries the live callback",
+      liveSignIn.searchParams.get("redirect_uri"), `${LIVE}/api/mail/microsoft/callback`);
+check("and nothing in it points at localhost", /localhost/.test(liveSignIn.toString()), false);
 
 const url = new URL(msConsentUrl(okc, "STATE"));
 check("the sign in goes to Microsoft", url.hostname, "login.microsoftonline.com");

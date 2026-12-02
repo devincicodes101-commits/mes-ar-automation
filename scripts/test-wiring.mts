@@ -2552,4 +2552,26 @@ check("Reminder Emails says how many were held by it",
 check("and All tenants marks them",
       code(path.join(HERE, "..", "src", "components", "ChaseTimeline.tsx")).includes("underMinimum(bill.amount, a.total, window)"), true);
 
+/* ------------- an administrator approving the app is not a failed connect --- */
+
+console.log("\nAn organisation-wide approval from Microsoft lands as approved");
+const MS_CB = code(path.join(APP, "api", "mail", "microsoft", "callback", "route.ts"));
+check("the callback reads admin_consent before it looks for a code",
+      MS_CB.indexOf('searchParams.get("admin_consent")') !== -1 &&
+        MS_CB.indexOf('searchParams.get("admin_consent")') < MS_CB.indexOf('searchParams.get("code")'), true);
+check("and Settings says so",
+      code(path.join(HERE, "..", "src", "components", "MailAccounts.tsx")).includes('outcome === "approved"'), true);
+
+console.log("\nEvery sign-in and return address goes through siteAddress (3 December: localhost on the live site)");
+const CONNECT = code(path.join(APP, "api", "mail", "connect", "route.ts"));
+check("Connect Outlook builds its link for the address the person is on",
+      CONNECT.includes("microsoftConfig(process.env, request)"), true);
+check("Connect Google too", CONNECT.includes("clientFor(db, process.env, request)"), true);
+check("Microsoft's callback swaps the code with the same address it sent",
+      MS_CB.includes("microsoftConfig(process.env, request)") && MS_CB.includes("siteAddress(process.env, request)"), true);
+const routesReadingAppUrl = appFiles
+  .filter((f) => f.startsWith(APP) && /process\.env\.(NEXT_PUBLIC_)?APP_URL/.test(code(f)))
+  .map((f) => path.relative(APP, f));
+check("no route reads APP_URL for itself", routesReadingAppUrl.join(", "), "");
+
 process.exit(failures === 0 ? 0 : 1);

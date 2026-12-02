@@ -2,6 +2,8 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { siteAddress } from "../site-address.ts";
+
 /**
  * Connecting a Google account, so letters can be sent as the person who
  * connected it.
@@ -68,6 +70,7 @@ export interface GoogleConfig {
 export async function storedClient(
   db: SupabaseClient,
   env: NodeJS.ProcessEnv = process.env,
+  request?: Request | null,
 ): Promise<GoogleConfig | null> {
   const { data, error } = await db
     .from("oauth_client")
@@ -82,7 +85,7 @@ export async function storedClient(
   const clientSecret = String(data.client_secret ?? "").trim();
   if (!clientId || !clientSecret) return null;
 
-  const base = (env.APP_URL ?? env.NEXT_PUBLIC_APP_URL ?? "").trim().replace(/\/+$/, "");
+  const base = siteAddress(env, request);
   const stored = String(data.redirect_uri ?? "").trim();
 
   return {
@@ -100,8 +103,9 @@ export async function storedClient(
 /** The client from the environment, which is the fallback. */
 export function googleConfig(
   env: NodeJS.ProcessEnv = process.env,
+  request?: Request | null,
 ): GoogleConfig | { error: string } {
-  const base = (env.APP_URL ?? env.NEXT_PUBLIC_APP_URL ?? "").trim().replace(/\/+$/, "");
+  const base = siteAddress(env, request);
   const clientId = (env.GOOGLE_CLIENT_ID ?? "").trim();
   const clientSecret = (env.GOOGLE_CLIENT_SECRET ?? "").trim();
 
@@ -268,10 +272,11 @@ export async function revoke(refreshToken: string): Promise<void> {
 export async function clientFor(
   db: SupabaseClient | null,
   env: NodeJS.ProcessEnv = process.env,
+  request?: Request | null,
 ): Promise<GoogleConfig | { error: string }> {
   if (db) {
-    const stored = await storedClient(db, env);
+    const stored = await storedClient(db, env, request);
     if (stored) return stored;
   }
-  return googleConfig(env);
+  return googleConfig(env, request);
 }

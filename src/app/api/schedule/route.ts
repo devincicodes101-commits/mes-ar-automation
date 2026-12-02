@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { identify } from "@/lib/api-auth";
 import { serverSupabase } from "@/lib/supabase-server";
+import { siteAddress } from "@/lib/site-address";
 import { askedFor, inSingapore } from "@/lib/schedule";
 
 /**
@@ -163,13 +164,7 @@ export async function POST(request: Request) {
     }
   }
 
-  const base = (
-    process.env.APP_URL ??
-    process.env.NEXT_PUBLIC_APP_URL ??
-    new URL(request.url).origin
-  )
-    .trim()
-    .replace(/\/+$/, "");
+  const base = siteAddress(process.env, request);
 
   const url = `${base}/api/cron${asked ? `?for=${encodeURIComponent(asked)}` : ""}`;
 

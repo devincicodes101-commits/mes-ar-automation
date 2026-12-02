@@ -128,6 +128,11 @@ function useMailbox() {
           ? "It is the active mailbox: every letter goes out from it."
           : "It is on the list. Press Make active to send from it.",
       );
+    } else if (outcome === "approved") {
+      notify(
+        "Approved for your organisation",
+        "Anyone in it can now press Connect Outlook and sign in with their work email.",
+      );
     } else if (outcome === "cancelled") {
       notify("Not connected", q.get("detail") ?? "The connection was not approved.");
     } else {

@@ -4,6 +4,7 @@ import { serverSupabase } from "@/lib/supabase-server";
 import { clientFor, exchange } from "@/lib/mail/google-oauth";
 import { readState } from "@/lib/mail/state";
 import { save } from "@/lib/mail/accounts";
+import { siteAddress } from "@/lib/site-address";
 
 /**
  * Where Google sends somebody back to.
@@ -28,8 +29,7 @@ function back(base: string, params: Record<string, string>): NextResponse {
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const base = (process.env.APP_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? url.origin)
-    .replace(/\/+$/, "");
+  const base = siteAddress(process.env, request);
 
   // The person pressed Cancel on Google's consent screen. Not a fault.
   const denied = url.searchParams.get("error");
@@ -59,7 +59,7 @@ export async function GET(request: Request) {
    * Google project and finishes against another fails with a message that
    * explains nothing.
    */
-  const config = await clientFor(db);
+  const config = await clientFor(db, process.env, request);
   if ("error" in config) return back(base, { mail: "failed", detail: config.error });
 
   const connected = await exchange(config, code);
