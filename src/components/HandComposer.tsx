@@ -24,7 +24,7 @@ import { Card, CardHeader } from "@/components/ui";
  * goes.
  *
  * Sent with the reminder's own ids and the tenant's open bills, so it counts
- * as that letter: the 9am run does not send the same reminder for those bills
+ * as that letter: the 12pm run does not send the same reminder for those bills
  * again.
  */
 
@@ -155,7 +155,7 @@ export function HandComposer({
         to: addresses,
         subject,
         body,
-        /* The reminder's own ids, so the 9am run counts it as this letter. */
+        /* The reminder's own ids, so the 12pm run counts it as this letter. */
         templateId: stage === "final-notice" ? "final-21st" : "reminder-7th",
         templateName: name,
         period: currentPeriod(),
@@ -332,7 +332,7 @@ export function HandComposer({
                 {!canAct
                   ? "Your login cannot send this letter."
                   : problem ??
-                    `Counts as this client's ${NAMES[stage].toLowerCase()} for their open bills, so the 9am run will not send it again.`}
+                    `Counts as this client's ${NAMES[stage].toLowerCase()} for their open bills, so the 12pm run will not send it again.`}
               </span>
             </div>
           </>

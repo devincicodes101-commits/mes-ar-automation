@@ -50,7 +50,7 @@ async function refreshTestList(db: SupabaseClient | null): Promise<void> {
  *
  * The cron has nobody signed in, so it sends as whichever connected account
  * was nominated. That is why tokens are stored rather than sessions read: on
- * the 7th at 9am there is no session to read.
+ * the 7th at 12pm there is no session to read.
  */
 
 export type Chosen =
@@ -164,7 +164,7 @@ export async function connector(
  *
  * send() looks the mailbox up afresh for every letter - the stored Google
  * client, then the nominated account - which is right for one letter and was
- * fatal for 242. On 13 October the 9am run wrote 242 first reminders, spent
+ * fatal for 242. On 13 October the 12pm run wrote 242 first reminders, spent
  * its 60 seconds looking up the same mailbox for letters test mode was about
  * to hold back anyway, and was stopped by Vercel before it could record what
  * it had done. Nobody received anything and the schedule screen showed no run.

@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { DEFAULT_RULES, saneRules, type BusinessRules } from "./rules.ts";
 
 /**
- * The fee, ad hoc and report-age rules, as the nine o'clock run uses them.
+ * The fee, ad hoc and report-age rules, as the 12pm run uses them.
  * One copy for the whole app, loaded once, like useReminderWindow.
  */
 

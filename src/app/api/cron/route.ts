@@ -90,7 +90,7 @@ export const dynamic = "force-dynamic";
  * A run does not call itself to continue any more. Vercel blocks a function
  * that invokes itself about five times in a row with HTTP 508 "Loop
  * Detected", and on 15 October that stalled a 208-letter morning at 81. The
- * morning is carried instead by separate scheduled crons at 9, 10, 11 and 12,
+ * day is carried instead by separate scheduled crons at 12, 1, 2 and 3 o'clock,
  * each its own daily job that reads what is still due and sends the next
  * batch. None of them calls itself, so the 508 cannot happen.
  */
@@ -104,7 +104,7 @@ export const maxDuration = 300;
  * the five minutes is for recording.
  *
  * Letters not reached are not lost. They were not really sent, so the next
- * scheduled run - the 10, 11 or 12 o'clock cron, or tomorrow's 9 - reads them
+ * scheduled run - the 1, 2 or 3 o'clock cron, or tomorrow's 12 - reads them
  * as still due and sends them. Each skips the letters already really sent.
  */
 const SEND_BUDGET_MS = 285_000;
@@ -274,9 +274,9 @@ export async function GET(request: Request) {
     /*
      * A later run of the same morning that did nothing keeps the earlier line.
      *
-     * The 10, 11 and 12 o'clock follow-ups, and anybody pressing "run this
+     * The 1, 2 and 3 o'clock follow-ups, and anybody pressing "run this
      * morning again", record over the morning's line. When they had nothing
-     * left to do they wrote "nothing-due" or "0 fees" over a 9am run that sent
+     * left to do they wrote "nothing-due" or "0 fees" over a 12pm run that sent
      * letters or raised the 16th's fees, and The Schedule lost what the
      * morning did (found 24 October). Its diary lines are still written.
      */
@@ -512,7 +512,7 @@ export async function GET(request: Request) {
       if (!a?.hasContact) {
         held.push({
           accountId: l.accountId,
-          why: "no email address, so they go to the call list and Send By Hand",
+          why: "no email address, so they go to the call list and Manual send",
         });
       } else if (promise && promise.by >= today.iso) {
         held.push({
@@ -709,7 +709,7 @@ export async function GET(request: Request) {
     });
 
     /* Letters left over - the run reached its time budget - wait for the next
-       scheduled cron (10, 11 or 12 o'clock), which reads them as still due and
+       scheduled cron (1, 2 or 3 o'clock), which reads them as still due and
        sends the next batch. No run calls itself: that is what tripped Vercel's
        508 on 15 October. */
     return done;
@@ -1009,7 +1009,7 @@ async function persist(
 
         /*
          * Null for the user, because the schedule is nobody. That is what the
-         * nominated account is for: on the 7th at 9am there is no session to
+         * nominated account is for: on the 7th at 12pm there is no session to
          * read, so the send goes out as whichever connected account was chosen
          * deliberately for it.
          */

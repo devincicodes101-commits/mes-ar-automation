@@ -372,7 +372,7 @@ function ApplyBar({
      * happens and the two must describe the same upload. checkUpload is a pure
      * function of (results, active), so calling it twice gives one answer.
      *
-     * They go to the server so the nine o'clock run can read them. Until it
+     * They go to the server so the 12pm run can read them. Until it
      * could, "Do not use this data" was advice to whoever was looking, and the
      * run went ahead on the same figures the next morning.
      */

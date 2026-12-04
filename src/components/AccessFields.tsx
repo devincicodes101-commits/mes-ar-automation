@@ -167,7 +167,7 @@ export function AccessFields({
       </fieldset>
 
       <p className="text-[11px] leading-relaxed text-ink-muted">
-        The 9am run still sends every reminder that falls due. These choices decide what this person can
+        The 12pm run still sends every reminder that falls due. These choices decide what this person can
         see, and what they can do by hand.
       </p>
     </div>

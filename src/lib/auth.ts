@@ -68,6 +68,7 @@ export type Capability =
   | "view-all-tenants"
   | "view-own-tenants"
   | "view-tenant-emails"
+  | "edit-tenant-emails"
   | "upload-reports"
   | "send-reminders"
   | "log-calls"
@@ -84,6 +85,7 @@ export const CAPABILITY_LABEL: Record<Capability, string> = {
   "view-all-tenants": "See every client",
   "view-own-tenants": "See only their own clients",
   "view-tenant-emails": "See client email addresses",
+  "edit-tenant-emails": "Change a client's email address",
   "upload-reports": "Upload the monthly reports",
   "send-reminders": "Send reminder emails",
   "log-calls": "Log a call",
@@ -108,7 +110,7 @@ export const CAPABILITY_LABEL: Record<Capability, string> = {
  */
 export const ROLE_CAPABILITIES: Record<Role, readonly Capability[]> = {
   "super-admin": [
-    "view-all-tenants", "view-tenant-emails", "upload-reports", "send-reminders",
+    "view-all-tenants", "view-tenant-emails", "edit-tenant-emails", "upload-reports", "send-reminders",
     "log-calls", "record-promises", "raise-late-fees", "generate-reports",
     "email-reports", "edit-templates", "edit-settings", "manage-users",
     "read-audit-log",
@@ -118,8 +120,13 @@ export const ROLE_CAPABILITIES: Record<Role, readonly Capability[]> = {
    * admin's: /api/users refuses an admin creating, changing or switching off
    * a super admin, and anybody changing their own role.
    */
+  /*
+   * Only an administrator changes a client's address on Client Contacts (3
+   * December 2026): CSD read them there and send to them, but an address
+   * decides who is told about money, so changing one is an admin's call.
+   */
   admin: [
-    "view-all-tenants", "view-tenant-emails", "upload-reports", "send-reminders",
+    "view-all-tenants", "view-tenant-emails", "edit-tenant-emails", "upload-reports", "send-reminders",
     "log-calls", "record-promises", "raise-late-fees", "generate-reports",
     "email-reports", "edit-templates", "edit-settings", "manage-users",
     "read-audit-log",
@@ -380,6 +387,11 @@ export const ROUTE_CAPABILITY: Record<string, Capability> = {
   // rather than part of anyone's daily work.
   "/no-email": "send-reminders",
   "/simulation": "generate-reports",
+  //
+  // Client Contacts lists every address on record, so it takes the address
+  // capability: CSD, admin and super admin, never an RM or Management.
+  // Changing one takes edit-tenant-emails, which /api/contacts checks again.
+  "/contacts": "view-tenant-emails",
   //
   // The Schedule shows every run and lets an administrator fire one. Running a
   // day raises fees and writes to tenants, so it takes the heavier of the two

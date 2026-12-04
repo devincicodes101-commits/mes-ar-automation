@@ -24,7 +24,7 @@ import { siteAddress } from "../site-address.ts";
 
 /*
  * Delegated permissions: send as the person who signed in, and nothing else.
- * offline_access is what produces a refresh token, without which the 9am run
+ * offline_access is what produces a refresh token, without which the 12pm run
  * could not send with nobody signed in.
  */
 export const MICROSOFT_SCOPES = [

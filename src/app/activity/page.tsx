@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CALL_OUTCOMES, deliveredOnly, useStore } from "@/lib/store";
 import { useDataset } from "@/lib/dataset";
 import { formatSgd } from "@/lib/data";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime, shownTemplateName } from "@/lib/format";
 import { Card, CardHeader, EmptyState, Loading, Pagination, StatusBadge } from "@/components/ui";
 import { usePaged } from "@/lib/use-paged";
 import { authHeader } from "@/lib/use-letter-wording";
@@ -20,14 +20,14 @@ import { letterDelivery, runNeedsAttention, type RunLetterSummary } from "@/lib/
  * permitting an update or a delete, for any role including CSD.
  *
  * Built from what the server holds - letters sent, calls logged, promises,
- * fees raised, each morning's 9am run, and the admin trail in audit_log -
+ * fees raised, each morning's 12pm run, and the admin trail in audit_log -
  * rather than from this
  * browser's own notes. The browser copy was a different log on every machine
  * and empty on a new one, under a heading that called it permanent.
  */
 type Kind = "reminder" | "call" | "promise" | "fee" | "schedule" | "admin";
 
-/** One morning of the 9am run, as /api/schedule returns it. */
+/** One morning of the 12pm run, as /api/schedule returns it. */
 interface RunRow {
   ran_for: string;
   status: string;
@@ -51,7 +51,7 @@ const KINDS: { key: Kind | "all"; label: string }[] = [
   { key: "call", label: "Calls" },
   { key: "promise", label: "Promises" },
   { key: "fee", label: "Late fees" },
-  /* No "9am run" filter: the 9am runs tab shows every morning in full. */
+  /* No "12pm run" filter: the 12pm runs tab shows every morning in full. */
   { key: "admin", label: "Admin" },
 ];
 
@@ -60,7 +60,7 @@ const KIND_LABEL: Record<Kind, string> = {
   call: "Call",
   promise: "Promise",
   fee: "Late fee",
-  schedule: "9am run",
+  schedule: "12pm run",
   admin: "Admin",
 };
 
@@ -83,7 +83,7 @@ const OUTCOME = Object.fromEntries(CALL_OUTCOMES.map((o) => [o.value, o.label]))
 const PAGE = 50;
 
 /**
- * The Activity Log and the 9am run, one menu entry (24 October). The log
+ * The Activity Log and the 12pm run, one menu entry (24 October). The log
  * already listed each morning's run beside everything else; The Schedule
  * listed the same mornings again with its warnings. Now the warnings sit
  * above the log, and the full run history is its second tab.
@@ -94,12 +94,12 @@ export default function ActivityPage() {
     <div className="space-y-5">
       <Card className="px-4 py-3 sm:px-5">
         <PageTabs
-          label="The log or the 9am runs"
+          label="The log or the 12pm runs"
           value={tab}
           onChange={setTab}
           tabs={[
             { key: "log", label: "Everything that has been done" },
-            { key: "runs", label: "9am runs" },
+            { key: "runs", label: "12pm runs" },
           ]}
         />
       </Card>
@@ -121,7 +121,7 @@ function ActivityLog() {
   const [kind, setKind] = useState<Kind | "all">("all");
   const [query, setQuery] = useState("");
 
-  /* The 9am run's own record: one line per morning, beside what it sent. */
+  /* The 12pm run's own record: one line per morning, beside what it sent. */
   const [runs, setRuns] = useState<RunRow[]>([]);
   const [runsLoading, setRunsLoading] = useState(true);
   useEffect(() => {
@@ -150,7 +150,7 @@ function ActivityLog() {
         at: e.at,
         kind: "reminder",
         actor: null,
-        text: `${e.templateName} sent`,
+        text: `${shownTemplateName(e.templateName)} sent`,
         subject: e.companyName,
       });
     }
@@ -271,7 +271,7 @@ function ActivityLog() {
         ) : null}
 
         {kind === "schedule" && runsLoading ? (
-          <Loading label="Loading the 9am runs" />
+          <Loading label="Loading the 12pm runs" />
         ) : lines.length === 0 ? (
           <EmptyState
             title="Nothing recorded yet"
@@ -354,6 +354,8 @@ function plainAudit(action: string, subject: string, names: Map<string, string>)
       return { text: tidy(subject), subject: "Changed the fee and report rules" };
     case "contacts.upload":
       return { text: "Uploaded a contact list", subject: tidy(subject) };
+    case "contacts.edit":
+      return { text: "Changed the email address on Client Contacts", subject: tidy(subject) };
     case "report.upload":
       return { text: "Uploaded a report", subject: tidy(subject) };
     case "upload.override":

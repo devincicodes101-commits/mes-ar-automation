@@ -2121,7 +2121,7 @@ check("with a tab for each",
         REM_W.includes('"Sent"') && REM_W.includes('"All clients"'), true);
 /* Send By Hand is the By hand tab since 24 October: one menu entry for the job. */
 check("the tenants with no address are on the By hand tab, and the line opens it",
-      REM_W.includes('["byhand", "By hand", null]') && REM_W.includes('{view === "byhand" ? <NoEmailPage /> : null}') &&
+      REM_W.includes('["byhand", "Manual send", null]') && REM_W.includes('{view === "byhand" ? <NoEmailPage /> : null}') &&
         REM_W.includes('onClick={() => setView("byhand")}'), true);
 check("and the tab picks the wording, so there is one way to choose",
       REM_W.includes('setTemplateId("reminder-7th")') &&
@@ -2441,7 +2441,7 @@ try {
 }
 /* The morning is several separate daily crons, not one run calling itself.
    Each is once a day (free-plan rule) and none calls itself, so the 508
-   cannot happen. UTC 1,2,3,4 is 9,10,11,12 Singapore. */
+   cannot happen. UTC 4,5,6,7 is 12,1,2,3 Singapore (noon since 3 December). */
 check("the morning is carried by four daily crons, each once a day, none calling itself",
       crons.filter((c) => c.path === "/api/cron").length === 1 &&
         crons.filter((c) => c.path === "/api/cron/continue").length === 3 &&
@@ -2573,5 +2573,60 @@ const routesReadingAppUrl = appFiles
   .filter((f) => f.startsWith(APP) && /process\.env\.(NEXT_PUBLIC_)?APP_URL/.test(code(f)))
   .map((f) => path.relative(APP, f));
 check("no route reads APP_URL for itself", routesReadingAppUrl.join(", "), "");
+
+/* ------------------------------------------- 3 December client meeting --- */
+
+section("Client Contacts lists every stored address, and only an administrator changes one");
+const CONTACTS_API = code(path.join(APP, "api", "contacts", "route.ts"));
+const CONTACTS_PAGE = code(path.join(APP, "contacts", "page.tsx"));
+const getPart = CONTACTS_API.slice(CONTACTS_API.indexOf("export async function GET"), CONTACTS_API.indexOf("export async function PUT"));
+const putPart = CONTACTS_API.slice(CONTACTS_API.indexOf("export async function PUT"));
+check("reading them needs the address permission, before anything is read",
+      getPart.includes("if (!mayReadAddresses(who.caller))") &&
+        getPart.indexOf("mayReadAddresses(who.caller)") < getPart.indexOf("serverSupabase()"), true);
+check("a login narrowed to some dormitories gets only those clients",
+      getPart.includes("if (isNarrowed(who.caller))") && getPart.includes("narrowReport(newest.report, who.caller)"), true);
+check("changing one needs edit-tenant-emails, before anything is read",
+      putPart.includes('if (!callerCan(who.caller, "edit-tenant-emails"))') &&
+        putPart.indexOf('callerCan(who.caller, "edit-tenant-emails")') < putPart.indexOf("serverSupabase()"), true);
+check("the new address is added before the old one is removed",
+      putPart.indexOf('.upsert(') !== -1 && putPart.indexOf('.upsert(') < putPart.indexOf('.delete()'), true);
+check("and the change is in the audit log with before and after",
+      putPart.includes('action: "contacts.edit"') && putPart.includes("before: had.map((h) => h.email)") && putPart.includes("after: emails"), true);
+check("the screen checks addresses with the same rule as the route",
+      CONTACTS_PAGE.includes('from "@/lib/contact-address"') && CONTACTS_API.includes('from "@/lib/contact-address"'), true);
+check("after a change every screen reloads the stored report",
+      CONTACTS_PAGE.includes("void hydrateFromServer({ fresh: true })"), true);
+check("Edit is offered only where the route and the session both allow it",
+      CONTACTS_PAGE.includes('const editable = mayEdit && can("edit-tenant-emails")'), true);
+check("it is in the menu under Admin",
+      /href: "\/contacts",\s*label: "Client Contacts",\s*group: "Admin"/.test(read("src/components/Shell.tsx")), true);
+
+const { ADDRESS, badAddresses, cleanAddresses } = await import("../src/lib/contact-address.ts");
+check("an ordinary address is accepted", ADDRESS.test("accounts@company.com.sg"), true);
+check("one pasted with its name is refused", ADDRESS.test("Ali <ali@company.com>"), false);
+check("so is two in one box", ADDRESS.test("a@b.com; c@d.com"), false);
+check("and a stray bracket from an export", ADDRESS.test("someone@company.com.sg>"), false);
+check("addresses are stored trimmed, lower case, once each",
+      cleanAddresses([" A@B.com ", "a@b.com", ""]).join(","), "a@b.com");
+check("and the refused ones are named", badAddresses(["a@b.com", "nope"]).join(","), "nope");
+
+section("The menu sets each group's screens in under a heading");
+const SHELL_NOW = code(path.join("src", "components", "Shell.tsx"));
+check("each group's screens sit in their own indented group",
+      SHELL_NOW.includes('role="group"') && SHELL_NOW.includes("aria-labelledby={headingId}") &&
+        SHELL_NOW.includes("border-l border-line-strong pl-2.5"), true);
+check("and the heading is in bold dark type with its mark",
+      SHELL_NOW.includes("font-bold uppercase tracking-wider text-ink") && SHELL_NOW.includes("<GroupIcon group={group} />"), true);
+
+section("By hand is called Manual send");
+check("the Reminder Emails tab says Manual send",
+      code(path.join(APP, "reminders", "page.tsx")).includes('["byhand", "Manual send", null]'), true);
+check("no tab or button still says By hand",
+      /"By hand"|>\s*Send theirs by hand|"Sent by hand"|"I have sent this by hand"/.test(
+        code(path.join(APP, "reminders", "page.tsx")) + code(path.join(APP, "no-email", "page.tsx")),
+      ), false);
+check("letters stored as (by hand) still read as manual send",
+      code(path.join(LIB, "format.ts")).includes('.replace(/ \\(by hand\\)$/, " (manual send)")'), true);
 
 process.exit(failures === 0 ? 0 : 1);

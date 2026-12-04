@@ -48,7 +48,7 @@ import {
   Pagination,
 } from "@/components/ui";
 import { usePaged } from "@/lib/use-paged";
-import { formatDate, formatDateTime, formatMonth } from "@/lib/format";
+import { formatDate, formatDateTime, formatMonth, shownTemplateName } from "@/lib/format";
 import { MailboxStrip } from "@/components/MailAccounts";
 import { ChaseTimeline } from "@/components/ChaseTimeline";
 import { useLetterWording } from "@/lib/use-letter-wording";
@@ -157,12 +157,12 @@ export default function RemindersPage() {
   const mayFirst = maySend("reminder-7th");
   const mayFinal = maySend("final-21st");
   const { notify } = useToast();
-  /* When the 9am run sends each wording, for the text on this screen. */
+  /* When the 12pm run sends each wording, for the text on this screen. */
   const timing = useReminderWindow();
   const ds = withManualEmails(useDataset(), store.manualEmails);
   const [templateId, setTemplateId] = useState(mayFirst || !mayFinal ? "reminder-7th" : "final-21st");
   const [drafting, setDrafting] = useState<Pending | null>(null);
-  /* The two reminders' wording, as saved on Settings and sent by the 9am run. */
+  /* The two reminders' wording, as saved on Settings and sent by the 12pm run. */
   const letterWording = useLetterWording();
   // Which sent letter is open. The Sent list below is the only place an
   // officer can see what actually went out to a tenant.
@@ -170,7 +170,7 @@ export default function RemindersPage() {
 
   const stored =
     store.templates.find((t) => t.id === templateId) ?? store.templates[0];
-  /* A reminder sent from here goes in the same words as the 9am run's. */
+  /* A reminder sent from here goes in the same words as the 12pm run's. */
   const saved =
     stored.id === "reminder-7th"
       ? letterWording.wording["first-reminder"]
@@ -180,7 +180,7 @@ export default function RemindersPage() {
   const template: Template = saved ? { ...stored, ...saved } : stored;
 
   /*
-   * Who is due which letter today - decided exactly as the 9am run decides it.
+   * Who is due which letter today - decided exactly as the 12pm run decides it.
    *
    * This screen used to list everyone more than 15 days past due, which was
    * the right group while letters went out on the 7th and the 21st. The run
@@ -244,7 +244,7 @@ export default function RemindersPage() {
    * A sender lived here: on the 7th or the 21st, whenever anybody opened this
    * screen with automatic sending on, the browser sent the whole batch. It was
    * written "because there is no scheduler yet", and said that when one
-   * existed the decision would move there. It exists - the nine o'clock run -
+   * existed the decision would move there. It exists - the 12pm run -
    * and reminders are now counted from each tenant's billing date. Left here,
    * this would have chased a tenant on the 7th as well as on their own date,
    * and how often depended on who happened to open which page.
@@ -304,7 +304,7 @@ export default function RemindersPage() {
 
   /* Tab counts, from the same plan the lists use, so a number on a tab and
      the list behind it can never disagree - and neither can disagree with
-     what the 9am run will write. */
+     what the 12pm run will write. */
   const pendingFirst = plan.first.length;
   const pendingFinal = plan.final.length;
 
@@ -366,7 +366,7 @@ export default function RemindersPage() {
             /* Every tenant and where they stand, which used to sit on The
                Schedule and repeat these tabs there. */
             ["all", "All clients", null],
-            ["byhand", "By hand", null],
+            ["byhand", "Manual send", null],
           ] as const)
             /* Only the reminders this login was given. */
             .filter(([key]) => (views as readonly string[]).includes(key))
@@ -411,7 +411,7 @@ export default function RemindersPage() {
       {view === "byhand" ? <NoEmailPage /> : null}
 
       {/* The tenants due a letter with no address to send it to. Their list
-          is on the By hand tab; one line here rather than the same list twice. */}
+          is on the Manual send tab; one line here rather than the same list twice. */}
       {/* Held back by the minimum on Settings, said rather than left out:
           a tenant missing from the list with no reason looks like a fault. */}
       {(view === "first" || view === "final") && timing.window.minAmount > 0 && plan.underMinimum.length > 0 ? (
@@ -439,7 +439,7 @@ export default function RemindersPage() {
             onClick={() => setView("byhand")}
             className="self-start rounded border border-line-hair px-3 py-1.5 text-xs text-ink-secondary sm:self-auto"
           >
-            Send theirs by hand
+            Send theirs manually
           </button>
         </div>
       ) : null}
@@ -448,7 +448,7 @@ export default function RemindersPage() {
       <Card>
         <CardHeader
           title={view === "final" ? "Final notices due" : "First reminders due"}
-          hint={`The 9am run sends these ${(() => {
+          hint={`The 12pm run sends these ${(() => {
             const n = view === "final" ? timing.window.final : timing.window.first;
             return `${n} ${n === 1 ? "day" : "days"}`;
           })()} after each client's billing date. You can send them early from here.`}
@@ -624,7 +624,7 @@ export default function RemindersPage() {
                   <div className="shrink-0 text-[11px] text-ink-muted sm:text-right">
                     <StatusBadge
                       kind={e.simulated ? "critical" : "good"}
-                      label={e.simulated ? `${e.templateName} · not sent` : e.templateName}
+                      label={e.simulated ? `${shownTemplateName(e.templateName)} · not sent` : shownTemplateName(e.templateName)}
                     />
                     <div className="mt-1">{formatDateTime(e.at)}</div>
                   </div>
@@ -716,7 +716,7 @@ export default function RemindersPage() {
               onClick={async () => {
                 setSending(true);
                 setProgress(null);
-                /* In batches with a pause between, the same pace as the 9am
+                /* In batches with a pause between, the same pace as the 12pm
                    run, so a long list cannot outrun the route or the inbox
                    providers. See sendLettersPaced. */
                 const report = await sendLettersPaced(

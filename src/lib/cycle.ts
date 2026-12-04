@@ -361,7 +361,7 @@ export function planFor(
     if (unreachable.length > 0)
       out.push(
         `${unreachable.length} clients have no address, holding ` +
-          `${money(unreachableValue)}. They go to Send By Hand instead.`,
+          `${money(unreachableValue)}. They go to Manual send instead.`,
       );
     return out;
   };
@@ -587,7 +587,7 @@ export function outputFor(
             : `${a.emails.length} address${a.emails.length === 1 ? "" : "es"} on file`,
         ),
       ),
-      skippedLabel: "No address, so their letter goes to Send By Hand",
+      skippedLabel: "No address, so their letter goes to Manual send",
       skipped: unreachable.map((a) => row(a, a.propertyName)),
       letter: letter
         ? {

@@ -63,7 +63,7 @@ export interface FeeBill {
 
 /**
  * The billing dates behind a late fee: each date with a line at least
- * `minimumAgeDays` past due and still owing, oldest first. Shared by the 9am
+ * `minimumAgeDays` past due and still owing, oldest first. Shared by the 12pm
  * run's listing and the Late Payment Fees screen, so both name the same bills.
  */
 export function feeBillsOf(

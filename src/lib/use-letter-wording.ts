@@ -6,7 +6,7 @@ import type { LetterId } from "./letters";
 import { STANDARD_WORDING, type LetterWording, type Wording } from "./letter-wording";
 
 /**
- * The reminder wording as the 9am run will send it.
+ * The reminder wording as the 12pm run will send it.
  *
  * Read from the server, never from the browser: the Settings templates once
  * lived in localStorage, and changing them changed nothing the run sent.

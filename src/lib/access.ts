@@ -33,7 +33,7 @@
  *
  * Three times, like the roles: the screens (session.tsx), the API routes
  * (api-auth.ts, scope-server.ts) and the database (0029_user_access.sql). The
- * nine o'clock run is not a person and is not narrowed: it still sends every
+ * 12pm run is not a person and is not narrowed: it still sends every
  * reminder that falls due. These settings decide who may act by hand.
  *
  * No "use client" and no "server-only" here, for the reason roles.ts gives:
@@ -104,8 +104,8 @@ export const TASK_LABEL: Record<Task, string> = {
 /** What ticking the box lets them do, for the screen that sets it. */
 export const TASK_NOTE: Record<Task, string> = {
   upload: "Bring in the AR report and the contact list.",
-  "first-reminder": "Send first reminders, by email or by hand.",
-  "final-notice": "Send final notices (the second reminder), by email or by hand.",
+  "first-reminder": "Send first reminders, by email or as a manual send.",
+  "final-notice": "Send final notices (the second reminder), by email or as a manual send.",
   calls: "Log calls on the Call List.",
   promises: "Record promises to pay and send their confirmations.",
   "late-fees": "Raise the late payment fee.",

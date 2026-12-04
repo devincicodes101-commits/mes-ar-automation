@@ -1,9 +1,9 @@
 /**
  * One way of writing dates and times, everywhere.
  *
- * MES work in Singapore and the 9am run is Singapore's 9am, so every date and
+ * MES work in Singapore and the 12pm run is Singapore's 12pm, so every date and
  * time on screen is Singapore time whatever the browser's own zone is: a
- * letter sent at 01:00 UTC reads 9:00 am, the time it went out in the office.
+ * letter sent at 04:00 UTC reads 12:00 pm, the time it went out in the office.
  *
  *   date      22 Oct 2026
  *   dateTime  22 Oct 2026, 9:02 am
@@ -72,4 +72,16 @@ export function formatMonth(value: string | null | undefined): string {
   const m = /^(\d{4})-(\d{2})/.exec(value.trim());
   if (!m) return value;
   return MONTH.format(new Date(Date.UTC(+m[1], +m[2] - 1, 1)));
+}
+
+/**
+ * A letter's name as people read it.
+ *
+ * A letter an officer sends or marks sent themselves is stored as "First
+ * reminder (by hand)", and /api/activity recognises one by that ending, so the
+ * stored name stays. The tab was renamed Manual send on 3 December 2026, and
+ * the lists say so too.
+ */
+export function shownTemplateName(name: string | null | undefined): string {
+  return (name ?? "").replace(/ \(by hand\)$/, " (manual send)");
 }

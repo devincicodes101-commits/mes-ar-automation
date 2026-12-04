@@ -179,7 +179,7 @@ export default function SettingsPage() {
  * twenty-eight different billing dates, so for most tenants those two days
  * meant nothing in particular.
  *
- * Saved to the database, and read from there by the nine o'clock run. The
+ * Saved to the database, and read from there by the 12pm run. The
  * first version of this card kept the numbers in the browser: changing them
  * moved the dates on screen, on one machine, and changed nothing that was
  * sent. A Save button rather than saving as you type, because every save is
@@ -264,7 +264,7 @@ function ReminderTiming() {
       "Reminder timing saved",
       `First reminder ${draft.first} ${draft.first === 1 ? "day" : "days"} after billing, final notice ${draft.final}` +
         (draft.minAmount > 0 ? `, nothing under SGD ${draft.minAmount.toLocaleString("en-SG")}` : "") +
-        ". The next nine o'clock run uses these.",
+        ". The next 12pm run uses these.",
     );
   }
 
@@ -297,7 +297,7 @@ function ReminderTiming() {
           loaded ? (
             <StatusBadge
               kind={held.source === "database" ? "good" : "warning"}
-              label={held.source === "database" ? "Used by the 9am run" : "Built-in default"}
+              label={held.source === "database" ? "Used by the 12pm run" : "Built-in default"}
             />
           ) : (
             <Skeleton className="h-6 w-32 rounded-full" />
@@ -354,7 +354,7 @@ function ReminderTiming() {
             </select>
           </label>
           <label className="flex flex-wrap items-center gap-2">
-            <span className="w-full font-medium sm:w-60">If a morning is missed, still send for</span>
+            <span className="w-full font-medium sm:w-60">If a day is missed, still send for</span>
             <input
               type="number"
               min={0}
@@ -367,7 +367,7 @@ function ReminderTiming() {
             <span className="text-ink-muted">days after (0: each letter on its day only)</span>
           </label>
           {/* The minimum (November): a reminder for less is not sent, by the
-              9am run or from Reminder Emails, and the lists say so. */}
+              12pm run or from Reminder Emails, and the lists say so. */}
           <div className="flex flex-wrap items-center gap-2">
             <label htmlFor="reminder-min" className="w-full font-medium sm:w-60">
               Do not send a reminder for less than
@@ -452,7 +452,7 @@ function ReminderTiming() {
           <p className="text-[11px] text-ink-muted">
             {held.error
               ? `Could not read the setting: ${held.error}`
-              : "No timing has been saved yet, so the 9am run uses the built-in default. Save to set it."}
+              : "No timing has been saved yet, so the 12pm run uses the built-in default. Save to set it."}
           </p>
         </div>
       ) : null}
@@ -500,7 +500,7 @@ function FeesAndReports() {
       return;
     }
     setEdit({});
-    notify("Rules saved", "The next nine o'clock run and every screen use them.");
+    notify("Rules saved", "The next 12pm run and every screen use them.");
   }
 
   const num = (k: keyof BusinessRules, after: string, min = 0, max = 365) => (
@@ -532,7 +532,7 @@ function FeesAndReports() {
           held.loading ? (
             <Skeleton className="h-6 w-32 rounded-full" />
           ) : (
-            <StatusBadge kind="good" label="Used by the 9am run" />
+            <StatusBadge kind="good" label="Used by the 12pm run" />
           )
         }
       />

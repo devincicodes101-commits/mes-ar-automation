@@ -128,11 +128,12 @@ export function missedSince(lastRun: string | null, today: SgDate): string[] {
  * would first be noticed on the 21st. Running every day means the code decides
  * what the day is, missedSince can see a gap, and there is a heartbeat.
  *
- * 01:00 UTC is 09:00 in Singapore: inside working hours, so a person is around
- * when the 7th's reminders and the 16th's fees appear, and far enough from
- * midnight that a slow run cannot slide into the following day.
+ * 04:00 UTC is 12:00 noon in Singapore: inside working hours, so a person is
+ * around when the reminders and the 16th's fees appear, and far enough from
+ * midnight that a slow run cannot slide into the following day. It was 01:00
+ * UTC (12pm) until 3 December 2026, when MES asked for noon.
  */
-export const CRON_EXPRESSION = "0 1 * * *";
+export const CRON_EXPRESSION = "0 4 * * *";
 
 /**
  * A date somebody asked for by hand, checked before it is used.
@@ -376,11 +377,11 @@ export function runNeedsAttention(run: { status: string; summary: RunLetterSumma
 /* ------------------------------------------------------ needs attention --- */
 
 /**
- * By this hour in Singapore the morning is over: the 9am run and the 10, 11
- * and 12 o'clock follow-ups (vercel.json) have all had their turn. Before it,
- * a morning with letters still to go may simply not be finished yet.
+ * By this hour in Singapore the day's run is over: the 12pm run and the 1, 2
+ * and 3 o'clock follow-ups (vercel.json) have all had their turn. Before it,
+ * a day with letters still to go may simply not be finished yet.
  */
-export const MORNING_SETTLED_HOUR = 13;
+export const MORNING_SETTLED_HOUR = 16;
 
 /** Run statuses that mean the report was missing, too old, or failed its checks. */
 /* Not "report-too-old": the run no longer stops for an old report, so a

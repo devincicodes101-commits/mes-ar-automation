@@ -16,7 +16,7 @@ import { siteAddress } from "../site-address.ts";
  * Why the refresh token is kept rather than the session
  *
  * The obvious design is to send as whoever is signed in. It does not work
- * here, and the reason is the whole point of the schedule: on the 7th at 9am
+ * here, and the reason is the whole point of the schedule: on the 7th at 12pm
  * nobody is signed in. A send that depends on a live session cannot happen on
  * a timer, which would leave the two days that send the most letters unable to
  * send any.

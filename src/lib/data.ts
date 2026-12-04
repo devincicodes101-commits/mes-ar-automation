@@ -39,7 +39,7 @@ const norm = (s: string) => s.trim().replace(/\.$/, "").toUpperCase();
  * The default keeps older call sites working.
  */
 /**
- * An account's lines: by customer code and dormitory, as the 9am run joins them.
+ * An account's lines: by customer code and dormitory, as the 12pm run joins them.
  *
  * This matched on company name, and the name on a line is not the name on the
  * account. The account takes its name from the customer's heading row; each
@@ -49,7 +49,7 @@ const norm = (s: string) => s.trim().replace(/\.$/, "").toUpperCase();
  * screen that asked this function: no billing date on the Schedule ("54 carry
  * no billing date in this file"), none on their Call List row or their own
  * page, and a late fee worked out from the buckets instead of their lines -
- * while the 9am run and Reminder Emails, which join on the code, saw every
+ * while the 12pm run and Reminder Emails, which join on the code, saw every
  * bill. The run's join is the right one: a code is what NetSuite keys on.
  *
  * A line with no code (the sample data, and older summary uploads) still
@@ -672,7 +672,7 @@ export function feesDue(
        * MES's September export DORM-1595 TESHA ENGINEERING owes 0.00 and their
        * overdue lines summed to 0.0000000000009, which is "more than nothing"
        * and put a $100 fee on screen, ready to raise, against a customer who
-       * has paid in full. The 9am run already skipped them; this screen did not.
+       * has paid in full. The 12pm run already skipped them; this screen did not.
        */
       const overdue = Math.round(
         dated

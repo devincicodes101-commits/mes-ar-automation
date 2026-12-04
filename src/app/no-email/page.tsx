@@ -107,7 +107,7 @@ export default function NoEmailPage() {
 
   /*
    * The letters due today for tenants with no address, decided exactly as
-   * the 9am run and the Reminder Emails tabs decide them: each billing date on
+   * the 12pm run and the Reminder Emails tabs decide them: each billing date on
    * its own day, asking for that date's total. This screen used to offer any
    * letter to any tenant, for the whole balance, whatever the day - a second
    * set of rules for the same job (24 October). A letter marked sent by hand
@@ -252,7 +252,7 @@ export default function NoEmailPage() {
 
         {/*
           * Which of the three, and how many are in each. The counts are on
-          * the buttons because "Sent by hand" reading 0 answers the question
+          * the buttons because "Sent manually" reading 0 answers the question
           * without anybody having to click it.
           */}
         <div className="border-b border-line-hair px-4 py-3 sm:px-5">
@@ -264,7 +264,7 @@ export default function NoEmailPage() {
           {(
             [
               ["todo", "Due today", dueCount],
-              ["sent", "Sent by hand", doneCount],
+              ["sent", "Sent manually", doneCount],
               ["all", "All", missing.length],
             ] as ["todo" | "sent" | "all", string, number][]
           ).map(([key, label, count]) => (
@@ -291,12 +291,12 @@ export default function NoEmailPage() {
               missing.length === 0
                 ? "Every client has an address"
                 : show === "sent"
-                  ? "None sent by hand yet this month"
-                  : "No letters due by hand today"
+                  ? "None sent manually yet this month"
+                  : "No letters due for a manual send today"
             }
             body={
               missing.length === 0
-                ? "Nothing needs sending by hand. Reminders go out on their own, counted from each client's billing date."
+                ? "Nothing needs a manual send. Reminders go out on their own, counted from each client's billing date."
                 : show === "sent"
                   ? "Open a letter and mark it sent once you have posted it from Outlook."
                   : "A client with no address gets their letter here on its day, as everyone else gets theirs by email. All lists every client without an address."
@@ -313,7 +313,7 @@ export default function NoEmailPage() {
                   ) : null}
                   <th className="hidden px-3 py-2.5 text-right text-xs font-medium text-ink-muted sm:table-cell">Owed</th>
                   <th className="hidden px-3 py-2.5 text-right text-xs font-medium text-ink-muted sm:table-cell">Overdue</th>
-                  <th className="hidden px-3 py-2.5 text-xs font-medium text-ink-muted sm:table-cell">Sent by hand</th>
+                  <th className="hidden px-3 py-2.5 text-xs font-medium text-ink-muted sm:table-cell">Sent manually</th>
                   <th className="px-4 py-2.5 text-right text-xs font-medium text-ink-muted sm:px-5">Letter</th>
                 </tr>
               </thead>
@@ -332,7 +332,7 @@ export default function NoEmailPage() {
                       {/* On a phone the figures fold in under the name. */}
                       <div className="tabular mt-1 text-[11px] text-ink-secondary sm:hidden">
                         Overdue {formatSgd(overdueTotal(a))} of {formatSgd(a.total)}
-                        {handSent.has(a.id) ? ` · sent by hand ${formatDate(handSent.get(a.id)!.at)}` : ""}
+                        {handSent.has(a.id) ? ` · sent manually ${formatDate(handSent.get(a.id)!.at)}` : ""}
                       </div>
                     </td>
                     {manyDorms ? (
@@ -424,7 +424,7 @@ export default function NoEmailPage() {
             });
             notify(
               `${account.companyName} marked as sent`,
-              `${spec.name} recorded for the bill of ${letter.bills.map((b) => formatDate(b.billedOn)).join(" and ")}. It moves to the Sent by hand list.`,
+              `${spec.name} recorded for the bill of ${letter.bills.map((b) => formatDate(b.billedOn)).join(" and ")}. It moves to the Sent manually list.`,
             );
             setOpen(null);
           }}
@@ -479,7 +479,7 @@ function LetterModal({
   const [typed, setTyped] = useState("");
   const { wording } = useLetterWording();
 
-  /* In the wording saved on Settings, the same words the 9am run sends. */
+  /* In the wording saved on Settings, the same words the 12pm run sends. */
   const rendered = useMemo(() => {
     const c = {
       companyName: account.companyName,
@@ -578,7 +578,7 @@ function LetterModal({
               onClick={onSent}
               className="rounded border border-line-hair px-3 py-2 text-xs text-ink-secondary hover:border-line-grid disabled:cursor-not-allowed disabled:opacity-40"
             >
-              {alreadySent ? "Mark as sent again" : "I have sent this by hand"}
+              {alreadySent ? "Mark as sent again" : "I have sent this manually"}
             </button>
             <span className="text-[11px] text-ink-muted">
               {alreadySent

@@ -60,7 +60,7 @@ interface Body {
    *
    * Computed in the browser, because that is where the workbook is read and
    * where the subtotals it compares against exist - the server receives
-   * accounts and lines, not the sheet. Stored here so the nine o'clock run has
+   * accounts and lines, not the sheet. Stored here so the 12pm run has
    * something to read: until it was, a file marked "do not use this data" was
    * used the next morning by a job nobody was watching.
    */
@@ -258,7 +258,7 @@ export async function POST(request: Request) {
 
   /*
    * In the Activity Log. Replacing the report changes every figure on every
-   * screen and what the 9am run acts on, and it was the one admin action the
+   * screen and what the 12pm run acts on, and it was the one admin action the
    * log did not have (found 24 October). Swallowed if it fails: the report is
    * stored either way.
    */

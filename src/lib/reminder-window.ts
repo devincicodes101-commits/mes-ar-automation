@@ -7,7 +7,7 @@ import { DEFAULT_REMINDER_DAYS, sane, type FullWindow, type ReminderWindow } fro
 /**
  * The two reminder numbers, as the database holds them.
  *
- * One place reads them for both the nine o'clock run and the Settings screen,
+ * One place reads them for both the 12pm run and the Settings screen,
  * so the screen can never show one window while the run uses another. That
  * was exactly the state before 0022: the screen read the browser, the run read
  * nothing, and changing the number moved every date on screen and no letter.

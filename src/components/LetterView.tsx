@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import type { SentEmail } from "@/lib/store";
 import { useToast } from "@/lib/session";
 import { ScrollPanel, StatusBadge, Tag } from "@/components/ui";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, shownTemplateName } from "@/lib/format";
 
 /**
  * One sent letter, shown in full.
@@ -43,7 +43,7 @@ export function LetterView({
       {!compact ? (
         <div className="border-b border-line-hair px-4 py-3.5 sm:px-5">
           <div className="flex flex-wrap items-center gap-2">
-            <Tag>{email.templateName}</Tag>
+            <Tag>{shownTemplateName(email.templateName)}</Tag>
             <span className="text-[11px] text-ink-muted">
               {formatDateTime(email.at)}
             </span>
@@ -59,7 +59,7 @@ export function LetterView({
       ) : (
         <div className="border-b border-line-hair px-5 py-3">
           <div className="mb-2 flex flex-wrap items-center gap-2">
-            <Tag>{email.templateName}</Tag>
+            <Tag>{shownTemplateName(email.templateName)}</Tag>
             <span className="text-[11px] text-ink-muted">
               {formatDateTime(email.at)}
             </span>

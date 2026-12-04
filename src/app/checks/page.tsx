@@ -193,7 +193,7 @@ export default function ChecksPage() {
           7th five clients are reminded across eight addresses; on the 16th five
           are charged the fee and two are held back for GIRO; on the 21st one is
           flagged as a repeat defaulter. Two clients have no address anywhere
-          and go to Send By Hand. If those numbers appear, the screens and these
+          and go to Manual send. If those numbers appear, the screens and these
           cases agree.
         </div>
       </Card>

@@ -133,7 +133,7 @@ export interface Gate {
  * Whether this letter may leave, and if not, why.
  *
  * Returns the reason rather than a boolean because the reason is what somebody
- * reads at 9am on the 16th when a run says it sent nothing. "Blocked" and
+ * reads at 12pm on the 16th when a run says it sent nothing. "Blocked" and
  * "failed" need different responses and must not look alike.
  */
 export function mayLeave(letter: Letter, gate: Gate): { ok: true } | { ok: false; reason: string } {

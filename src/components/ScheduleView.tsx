@@ -76,8 +76,8 @@ async function authHeader(): Promise<Record<string, string>> {
 }
 
 /**
- * The 9am run: when it last ran, what needs a hand, and what each morning
- * did. Since 24 October the "9am runs" tab of the Activity Log, which already
+ * The 12pm run: when it last ran, what needs a hand, and what each morning
+ * did. Since 24 October the "12pm runs" tab of the Activity Log, which already
  * listed the same mornings; /schedule still opens it on its own.
  *
  * part "attention" is the Needs attention box alone, which the Activity Log
@@ -130,7 +130,7 @@ export function ScheduleView({ part = "all" }: { part?: "all" | "attention" }) {
       } else {
         const s = body.summary ?? {};
         notify(
-          `Ran the 9am job for ${formatDate(body.ranFor ?? null)}`,
+          `Ran the 12pm job for ${formatDate(body.ranFor ?? null)}`,
           [
             s.title ?? null,
             s.feesRaised ? `${s.feesRaised} fees raised` : null,
@@ -249,7 +249,7 @@ export function ScheduleView({ part = "all" }: { part?: "all" | "attention" }) {
         ) : runs.length === 0 ? (
           <EmptyState
             title="The schedule has not run yet"
-            body="It runs at 9am each morning, Singapore time."
+            body="It runs at 12pm (noon) each day, Singapore time."
           />
         ) : (
           <>
@@ -288,7 +288,7 @@ export function ScheduleView({ part = "all" }: { part?: "all" | "attention" }) {
                       <div>{r.summary?.title ?? (r.cycle_day ? "-" : "Nothing to do")}</div>
                       {r.missed && r.missed.length > 0 ? (
                         <Tag>
-                          {r.missed.length} {r.missed.length === 1 ? "morning" : "mornings"} missed before this
+                          {r.missed.length} {r.missed.length === 1 ? "day" : "days"} missed before this
                         </Tag>
                       ) : null}
                       {runNeedsLookingAt(r.status) ? (
@@ -403,7 +403,7 @@ function AttentionRow({
 
 function listDates(dates: string[]): string {
   const said = dates.map((d) => formatDate(d));
-  if (said.length > 3) return `${said.length} mornings between ${said[0]} and ${said[said.length - 1]}`;
+  if (said.length > 3) return `${said.length} days between ${said[0]} and ${said[said.length - 1]}`;
   return said.length <= 2 ? said.join(" and ") : `${said.slice(0, -1).join(", ")} and ${said[said.length - 1]}`;
 }
 
@@ -414,7 +414,7 @@ function describeItem(item: AttentionItem): [string, string | null] {
         `Late fees for ${formatMonth(item.date)} were not raised`,
         item.error
           ? `The run on ${formatDate(item.date)} stopped: ${item.error}`
-          : `The 9am run did not run on ${formatDate(item.date)}, and later mornings do not raise the 16th's fees.`,
+          : `The 12pm run did not run on ${formatDate(item.date)}, and later days do not raise the 16th's fees.`,
       ];
     case "unfinished":
       return [
@@ -425,13 +425,13 @@ function describeItem(item: AttentionItem): [string, string | null] {
       return [`The run on ${formatDate(item.date)} stopped`, item.error];
     case "not-today":
       return [
-        "The 9am run has not run today",
+        "The 12pm run has not run today",
         `It last ran on ${formatDate(item.lastRan)}. Today's reminders have not gone out.`,
       ];
     case "gap":
       return [
         `No run on ${listDates(item.dates)}`,
-        "Reminders due on those mornings were not sent, and a later morning does not send them. Run a morning again to send its reminders.",
+        "Reminders due on those days were not sent, and a later day does not send them. Run a day again to send its reminders.",
       ];
   }
 }
@@ -445,7 +445,7 @@ function actionLabel(item: AttentionItem): string {
     case "failed":
       return `Run ${formatDate(item.date)} again`;
     case "not-today":
-      return "Run this morning now";
+      return "Run today now";
     case "gap":
       return "";
   }
@@ -460,7 +460,7 @@ function confirmTitle(item: AttentionItem): string {
     case "failed":
       return `Run ${formatDate(item.date)} again?`;
     default:
-      return "Run this morning now?";
+      return "Run today now?";
   }
 }
 
@@ -480,11 +480,11 @@ function confirmBody(item: AttentionItem): string {
       );
     case "failed":
       return (
-        `This runs the 9am job for ${formatDate(item.date)} again. Nothing already sent ` +
+        `This runs the 12pm job for ${formatDate(item.date)} again. Nothing already sent ` +
         `or charged is repeated. ${real}`
       );
     default:
-      return `This does this morning's 9am job now: the reminders due today. ${real}`;
+      return `This does today's 12pm job now: the reminders due today. ${real}`;
   }
 }
 

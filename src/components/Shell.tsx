@@ -52,11 +52,11 @@ export const NAV: {
      */
     href: "/schedule",
     label: "The Schedule",
-    /* The 9am runs tab of the Activity Log since 24 October. */
+    /* The 12pm runs tab of the Activity Log since 24 October. */
     hidden: true,
     group: "The cycle",
-    when: "9am daily",
-    note: "What the 9am run does, and what it has done.",
+    when: "12pm daily",
+    note: "What the 12pm run does, and what it has done.",
   },
   {
     // First in Review rather than in the cycle, because it is not part of the
@@ -115,11 +115,12 @@ export const NAV: {
     // job: the ones the bulk send could not reach. At Blue Stars that is 185
     // tenants of 190, so it is not a footnote to the send, it is most of it.
     href: "/no-email",
-    label: "Send By Hand",
+    label: "Manual Send",
     group: "The cycle",
     when: "with each send",
     note: "Letters for clients with no email address.",
-    /* The By hand tab of Reminder Emails since 24 October. */
+    /* The Manual send tab of Reminder Emails since 24 October (named
+       "By hand" until 3 December 2026). */
     hidden: true,
   },
   {
@@ -201,6 +202,14 @@ export const NAV: {
     note: "Mailbox, reminder timing and recipients.",
   },
   {
+    /* 3 December 2026: every address on record, so an administrator can see
+       and correct who the letters go to. CSD see it read only. */
+    href: "/contacts",
+    label: "Client Contacts",
+    group: "Admin",
+    note: "Every client's email address on record. Only an administrator can change one.",
+  },
+  {
     href: "/users",
     label: "User Management",
     group: "Admin",
@@ -218,7 +227,7 @@ export const NAV: {
     href: "/activity",
     label: "Activity Log",
     group: "Admin",
-    note: "Every action, who did it and when, and each 9am run.",
+    note: "Every action, who did it and when, and each 12pm run.",
   },
 ];
 
@@ -347,6 +356,40 @@ function TopProgress() {
   );
 }
 
+/** The small mark beside each heading in the menu. */
+function GroupIcon({ group }: { group: string }) {
+  const common = {
+    stroke: "currentColor",
+    strokeWidth: 1.5,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+  };
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      {group === "The cycle" ? (
+        /* Two arrows chasing each other round: the month comes round again. */
+        <>
+          <path d="M13 6.5A5 5 0 0 0 3.6 5" {...common} />
+          <path d="M3 9.5A5 5 0 0 0 12.4 11" {...common} />
+          <path d="M13.3 3.2v3.3H10M2.7 12.8V9.5H6" {...common} />
+        </>
+      ) : group === "Review" ? (
+        <>
+          <path d="M2.5 13.5h11" {...common} />
+          <path d="M4.5 11V8M8 11V4.5M11.5 11V6.5" {...common} />
+        </>
+      ) : group === "Admin" ? (
+        <>
+          <circle cx="8" cy="8" r="2" {...common} />
+          <path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1" {...common} />
+        </>
+      ) : (
+        <circle cx="8" cy="8" r="2.5" fill="currentColor" />
+      )}
+    </svg>
+  );
+}
+
 function MenuIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
@@ -360,7 +403,7 @@ function MenuIcon() {
  *
  * The banners below warn that the numbers on screen are the bundled example
  * rather than MES's. On these pages that is not true of anything shown: The
- * Schedule counts what the nine o'clock run did, read straight from cron_runs,
+ * Schedule counts what the 12pm run did, read straight from cron_runs,
  * and the Activity Log is the record of what people did. Admin screens show no
  * figures at all.
  *
@@ -506,38 +549,68 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       ) : null}
 
+      {/*
+        * Each group is a heading with its screens set in beneath it on a line
+        * (3 December 2026: MES asked that Upload Reports to Late Payment Fees
+        * read plainly as part of The cycle, and that The cycle, Review and
+        * Admin read as headings rather than as small print).
+        */}
       <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Main">
-        {groups.map((group) => (
-          <div key={group} className="mb-5">
-            <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
-              {group}
-            </p>
-            {visible.filter((n) => n.group === group).map((item) => {
-              const active = pathname === item.href;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  title={item.note}
-                  aria-current={active ? "page" : undefined}
-                  className={`relative block rounded-md px-3 py-2 text-[13.5px] lg:py-1.5 ${
-                    active
-                      ? "bg-accent-wash font-medium text-accent-text"
-                      : "text-ink-secondary hover:bg-surface-alt hover:text-ink"
+        {groups.map((group) => {
+          const headingId = `nav-${group.replace(/\W+/g, "-").toLowerCase()}`;
+          const items = visible.filter((n) => n.group === group);
+          const holdsCurrent = items.some((n) => n.href === pathname);
+          return (
+            <div key={group} className="mb-5 last:mb-0">
+              <p
+                id={headingId}
+                className="flex items-center gap-2 px-2 pb-1.5 text-[12px] font-bold uppercase tracking-wider text-ink"
+              >
+                <span
+                  aria-hidden="true"
+                  className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${
+                    holdsCurrent ? "bg-accent text-accent-ink" : "bg-surface-alt text-ink-secondary"
                   }`}
                 >
-                  {active ? (
-                    <span
-                      aria-hidden="true"
-                      className="absolute inset-y-1.5 left-0 w-[3px] rounded-full bg-accent"
-                    />
-                  ) : null}
-                  <span className="block truncate">{item.label}</span>
-                </Link>
-              );
-            })}
-          </div>
-        ))}
+                  <GroupIcon group={group} />
+                </span>
+                {group}
+              </p>
+              <div
+                role="group"
+                aria-labelledby={headingId}
+                className="ml-[19px] space-y-0.5 border-l border-line-strong pl-2.5"
+              >
+                {items.map((item) => {
+                  const active = pathname === item.href;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      title={item.note}
+                      aria-current={active ? "page" : undefined}
+                      className={`relative block rounded-md px-3 py-2 text-[13.5px] lg:py-1.5 ${
+                        active
+                          ? "bg-accent-wash font-medium text-accent-text"
+                          : "text-ink-secondary hover:bg-surface-alt hover:text-ink"
+                      }`}
+                    >
+                      {active ? (
+                        /* On the group's line, so the screen open is marked
+                           where it hangs off its heading. */
+                        <span
+                          aria-hidden="true"
+                          className="absolute inset-y-1 -left-[12px] w-[3px] rounded-full bg-accent"
+                        />
+                      ) : null}
+                      <span className="block truncate">{item.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
       </nav>
 
       <div className="flex items-center gap-2 border-t border-line-hair px-4 py-3">

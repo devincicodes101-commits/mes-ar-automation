@@ -22,7 +22,7 @@ import { Card, CardHeader, EmptyState, Pagination, Skeleton, StatusBadge, TableS
 /**
  * Every bill's own two reminder dates, worked out from its billing date.
  *
- * One row per tenant per billing date, because that is what the 9am run
+ * One row per tenant per billing date, because that is what the 12pm run
  * chases: a tenant billed on the 15th and the 24th has two first reminders,
  * on two days. Tenants who owe nothing are one row each, saying so.
  *
@@ -33,7 +33,7 @@ import { Card, CardHeader, EmptyState, Pagination, Skeleton, StatusBadge, TableS
  * on real data - MES's export carries 28 different billing dates and some of
  * them are years old.
  *
- * Read only. Since 4 October this is what the nine o'clock run acts on: the
+ * Read only. Since 4 October this is what the 12pm run acts on: the
  * same window, read from the same place, judged against the same day. It
  * shows the rule's timing; whether a letter has already gone for a bill is
  * the run's to decide, from what was really sent, and is in its diary.
@@ -64,7 +64,7 @@ export function ChaseTimeline() {
   const [standing, setStanding] = useState<StandingFilter>("all");
   const [page, setPage] = useState(0);
 
-  /* The window the nine o'clock run uses, read from the same place it reads
+  /* The window the 12pm run uses, read from the same place it reads
      it. This card once read the browser's copy and could disagree with the
      run about every date it showed. */
   const { window } = useReminderWindow();
@@ -78,7 +78,7 @@ export function ChaseTimeline() {
   const asOf = ds.asOf ? inSingapore().iso : null;
 
   /*
-   * The letters that really left, by tenant - the same record the 9am run and
+   * The letters that really left, by tenant - the same record the 12pm run and
    * Reminder Emails read. A letter written while sending was off or blocked
    * is not here, so it does not count as sent.
    */
@@ -335,7 +335,7 @@ export function ChaseTimeline() {
 }
 
 /**
- * One tenant's standing, said the way the 9am run will act on it.
+ * One tenant's standing, said the way the 12pm run will act on it.
  *
  * "Final notice due" against every tenant, when none had had a first
  * reminder, contradicted the run on the same screen. Now it says which letter

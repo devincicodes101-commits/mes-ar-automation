@@ -50,7 +50,7 @@ export default function LateFeesPage() {
   const ds = withManualEmails(useDataset(), store.manualEmails);
   const { notify } = useToast();
   const [ruleDraft, setRule] = useState<FeeRule>(DEFAULT_FEE_RULE);
-  /* How many days, and counted from which date, is Settings', as the 9am
+  /* How many days, and counted from which date, is Settings', as the 12pm
      run reads it; the rest of the rule is this screen's to try out. */
   const { rules } = useRules();
   const rule = useMemo<FeeRule>(
@@ -438,7 +438,7 @@ export default function LateFeesPage() {
                     : "border-line-hair bg-surface text-ink-secondary hover:border-line-strong hover:text-ink"
                 }`}
               >
-                Every manager
+                All managers
               </button>
               {managers.map((m) => (
                 <button

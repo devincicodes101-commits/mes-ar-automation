@@ -19,6 +19,7 @@ import { fileURLToPath } from "node:url";
 import {
   askedFor,
   CRON_EXPRESSION,
+  MORNING_SETTLED_HOUR,
   SGT_OFFSET_MINUTES,
   cycleDayFor,
   inSingapore,
@@ -65,9 +66,9 @@ check("15:59 UTC on the 15th is still the 15th", at("2026-09-15T15:59:00Z").iso,
       "2026-09-15");
 
 // The hour the cron actually fires.
-check("01:00 UTC is 09:00 in Singapore, the same day",
-      at("2026-09-16T01:00:00Z").hour, 9);
-check("and it is the 16th there too", at("2026-09-16T01:00:00Z").iso, "2026-09-16");
+check("04:00 UTC is 12:00 noon in Singapore, the same day",
+      at("2026-09-16T04:00:00Z").hour, 12);
+check("and it is the 16th there too", at("2026-09-16T04:00:00Z").iso, "2026-09-16");
 
 // Month and year rollovers, where an off-by-one is easiest to write and
 // hardest to spot.
@@ -138,8 +139,8 @@ console.log("\nThe schedule says what needs a hand, rather than asking for a dat
 
 const ok = (d: string, summary: Record<string, unknown> | null = null) =>
   ({ ran_for: d, status: "ok", error: null, summary });
-const oct23am = at("2026-10-23T02:00:00Z"); // 10am in Singapore
-const oct23pm = at("2026-10-23T06:00:00Z"); // 2pm
+const oct23am = at("2026-10-23T05:00:00Z"); // 1pm in Singapore, between the 12pm run and its follow-ups
+const oct23pm = at("2026-10-23T09:00:00Z"); // 5pm, after the 3pm follow-up
 
 check("a run every morning needs nothing",
       needsAttention([ok("2026-10-22"), ok("2026-10-21"), ok("2026-10-20")], oct23am), []);
@@ -239,6 +240,15 @@ check("at the expression the code documents", cron?.schedule, CRON_EXPRESSION);
 check("it runs every day, so a gap can be seen",
       /^\S+ \S+ \* \* \*$/.test(cron?.schedule ?? ""), true);
 
+/* 3 December 2026: MES asked for the letters at 12 noon Singapore time, not
+   9am. 04:00 UTC is 12:00 there; the follow-ups are 1, 2 and 3pm. */
+const sgHour = (c: { schedule: string } | undefined) => (Number(c?.schedule.split(" ")[1]) + 8) % 24;
+check("the run fires at 12 noon in Singapore", sgHour(cron), 12);
+const followUps = (vercel.crons ?? []).filter((c) => c.path === "/api/cron/continue").map(sgHour);
+check("its follow-ups at 1, 2 and 3pm", followUps.join(","), "13,14,15");
+check("and the day counts as settled only after the last of them",
+      followUps.every((h) => h < MORNING_SETTLED_HOUR), true);
+
 console.log("\nA report too far behind is not acted on");
 
 /*
@@ -252,7 +262,7 @@ console.log("\nA report too far behind is not acted on");
  */
 const sg = (iso: string) => {
   const [y, m, d] = iso.split("-").map(Number);
-  return { iso, year: y!, month: m!, day: d!, hour: 9 };
+  return { iso, year: y!, month: m!, day: d!, hour: 12 };
 };
 
 check("a report from today is nought days behind",

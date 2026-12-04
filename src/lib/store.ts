@@ -104,7 +104,7 @@ export interface SentEmail {
    * True where the letter was written but never left - sending switched off,
    * an address outside the test list, a send that failed.
    *
-   * The 9am run counts a tenant as written to only when a letter really went;
+   * The 12pm run counts a tenant as written to only when a letter really went;
    * the screens could not tell the two apart, so a blocked letter looked sent
    * and the Reminder Emails screen dropped a tenant the run would still write
    * to. Optional: letters recorded in the browser before this existed are
@@ -156,7 +156,7 @@ export interface SentEmail {
 /**
  * The letters that really left.
  *
- * Every letter the 9am run writes is recorded, sent or not, so the record is
+ * Every letter the 12pm run writes is recorded, sent or not, so the record is
  * complete. Counting that record as "emails sent" was not: on 13 October the
  * run wrote 242 letters with Google disconnected and test mode on, none left,
  * and Reports would have said 261 emails sent - and put all 242 in the file

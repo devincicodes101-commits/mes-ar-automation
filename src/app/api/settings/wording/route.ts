@@ -12,7 +12,7 @@ import type { LetterId } from "@/lib/letters";
  *
  * GET for anyone signed in, because Reminder Emails sends letters in this
  * wording. PUT only for the roles that may edit the email wording: it changes
- * what every tenant is told, by the 9am run as well as by hand.
+ * what every tenant is told, by the 12pm run as well as by hand.
  */
 
 export const runtime = "nodejs";

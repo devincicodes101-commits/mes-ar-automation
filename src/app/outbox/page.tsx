@@ -17,7 +17,7 @@ import {
   TenantLink,
 } from "@/components/ui";
 import { MailboxStrip } from "@/components/MailAccounts";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, shownTemplateName } from "@/lib/format";
 
 /**
  * Sent Mail.
@@ -144,7 +144,7 @@ export default function OutboxPage() {
                 <option value="all">Every wording</option>
                 {templates.map((t) => (
                   <option key={t} value={t}>
-                    {t}
+                    {shownTemplateName(t)}
                   </option>
                 ))}
               </select>
@@ -188,7 +188,7 @@ export default function OutboxPage() {
                           ) : null}
                         </p>
                         <p className="mt-0.5 truncate text-[11px] text-ink-muted">
-                          {e.templateName} · {formatDateTime(e.at)}
+                          {shownTemplateName(e.templateName)} · {formatDateTime(e.at)}
                         </p>
                         <p className="mt-0.5 truncate text-[11px] text-ink-muted">
                           {e.to.length === 0 ? "no recipients" : e.to.join(", ")}

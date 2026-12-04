@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { DEFAULT_REMINDER_DAYS, sane, type FullWindow, type ReminderWindow } from "./reminder-timing.ts";
 
 /**
- * The reminder window as the nine o'clock run will use it.
+ * The reminder window as the 12pm run will use it.
  *
  * Read from the server, never from the browser. The first version kept these
  * two numbers in localStorage: changing them moved every date on screen, on

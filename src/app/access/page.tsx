@@ -116,7 +116,7 @@ export default function AccessPage() {
         <p className="border-t border-line-hair px-5 py-3 text-[11px] leading-relaxed text-ink-muted">
           Dormitories work the same way: a login sees all four unless an administrator ticks only some. A
           relationship manager narrowed to a dormitory sees their own clients in it. Administrators are never
-          narrowed, and the 9am run still sends every reminder that falls due.
+          narrowed, and the 12pm run still sends every reminder that falls due.
         </p>
       </Card>
 

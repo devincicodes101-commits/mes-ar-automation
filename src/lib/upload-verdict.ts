@@ -11,7 +11,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  * The upload screen checks a file and gives one of three answers, the worst
  * being "do not use this data". That answer was reaching a person and nothing
  * else: checkUpload ran in the browser and the result was never written down,
- * so the nine o'clock run - which nobody is watching - went ahead on the same
+ * so the 12pm run - which nobody is watching - went ahead on the same
  * figures and sent letters and raised fees from them.
  *
  * A warning the machine cannot read is a warning about a machine's behaviour
@@ -234,7 +234,7 @@ export async function markUsable(
 
 /**
  * The upload in the Activity Log. Replacing the report changes every figure
- * on every screen and what the 9am run acts on, and it was the one admin
+ * on every screen and what the 12pm run acts on, and it was the one admin
  * action the log did not have (found 24 October). A failure is swallowed:
  * the report is stored either way.
  */

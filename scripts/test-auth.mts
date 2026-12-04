@@ -310,5 +310,21 @@ check("CSD can open both",
 check("and so can an admin",
       canOpen("admin", "/no-email") && canOpen("admin", "/simulation"), true);
 
+/* ========================================== Client Contacts (3 December) */
+
+section("Client Contacts: CSD read the addresses, only an administrator changes one");
+
+check("the screen needs the address permission",
+      ROUTE_CAPABILITY["/contacts"], "view-tenant-emails");
+check("CSD can open it", canOpen("CSD", "/contacts"), true);
+check("and so can an admin and a super admin",
+      canOpen("admin", "/contacts") && canOpen("super-admin", "/contacts"), true);
+check("an RM cannot, addresses are not theirs to hold", canOpen("RM", "/contacts"), false);
+check("nor can management", canOpen("Management", "/contacts"), false);
+check("changing an address is admin and super admin only",
+      ROLES.filter((r) => can(r, "edit-tenant-emails")).sort().join(","), "admin,super-admin");
+check("CSD can see addresses but not change them",
+      can("CSD", "view-tenant-emails") && !can("CSD", "edit-tenant-emails"), true);
+
 console.log(failures === 0 ? "\nALL CHECKS PASS\n" : `\n${failures} FAILED\n`);
 process.exit(failures === 0 ? 0 : 1);

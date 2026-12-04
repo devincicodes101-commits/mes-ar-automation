@@ -4,7 +4,7 @@
  * Settled with MES one at a time in October, and kept here rather than in the
  * code so they can change them on the Settings screen without a release. The
  * reminder choices live with the reminder timing (reminder-timing.ts); these
- * are the rest. Stored in app_settings as "business_rules", read by the 9am
+ * are the rest. Stored in app_settings as "business_rules", read by the 12pm
  * run and the screens alike.
  */
 

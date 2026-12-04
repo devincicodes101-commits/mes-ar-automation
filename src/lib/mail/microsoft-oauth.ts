@@ -15,7 +15,7 @@ export { microsoftConfig, consentUrl } from "./microsoft-config.ts";
  * token each time one is needed.
  *
  * The refresh token is kept, not the session, for the reason the Google side
- * keeps it (see google-oauth.ts): at 9am nobody is signed in.
+ * keeps it (see google-oauth.ts): at 12pm nobody is signed in.
  */
 
 export interface MicrosoftConnected {
@@ -77,7 +77,7 @@ export async function exchange(
   if (!refresh_token) {
     return {
       error:
-        "Microsoft did not return a lasting token, so the 9am run would not be " +
+        "Microsoft did not return a lasting token, so the 12pm run would not be " +
         "able to send. Connect again.",
     };
   }

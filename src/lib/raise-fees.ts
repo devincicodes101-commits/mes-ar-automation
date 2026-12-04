@@ -21,7 +21,7 @@
  * A fee is money on a tenant's account, so the row is built on the server from
  * the rule and the report date rather than accepted from the browser. And
  * late_fees is unique on the tenant and the month, so a second attempt — a
- * second press, a rerun, or the schedule having already charged them at 09:00
+ * second press, a rerun, or the schedule having already charged them at 12:00
  * — is ignored rather than charging them twice.
  *
  * That guarantee is not new and is not taken on trust: it is the same

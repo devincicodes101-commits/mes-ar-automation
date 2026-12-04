@@ -3,13 +3,13 @@ import { LETTER_BODIES, fillWording, letterById, type LetterContext, type Letter
 /**
  * The wording of the two reminders, as an admin set it on Settings.
  *
- * One copy for the whole system. The 9am run, a letter an officer sends from
+ * One copy for the whole system. The 12pm run, a letter an officer sends from
  * Reminder Emails and the preview on Settings all render from it, so changing
  * the first reminder once changes it for every tenant, wherever it is sent.
  *
  * It replaced two other places wording used to live, both of which looked like
  * the answer and were not. The Settings templates were kept in the browser, so
- * the 9am run never saw them. Edit letter changed one tenant's letter for one
+ * the 12pm run never saw them. Edit letter changed one tenant's letter for one
  * bill, which made two hundred tenants two hundred things to keep in step.
  *
  * Saved with its {{placeholders}} still in it. The balance, the date on the
@@ -34,7 +34,7 @@ export const STANDARD_WORDING: LetterWording = {
 
 /**
  * Words in double braces that get filled in. Anything else would go out as
- * typed. Only the four the 9am run fills: it has no {{code}} or {{property}}
+ * typed. Only the four the 12pm run fills: it has no {{code}} or {{property}}
  * to give, so allowing them would send a letter with a gap in it.
  */
 export const FILLED_IN = ["company", "amount", "today", "dueBy"] as const;

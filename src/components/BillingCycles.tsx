@@ -31,7 +31,7 @@ import { useReminderWindow } from "@/lib/use-reminder-window";
  */
 /*
  * Simplified on 25 October: billed on, how many tenants, what is still owed,
- * and the two days the 9am run writes to them about it. The due date, the
+ * and the two days the 12pm run writes to them about it. The due date, the
  * credit clock, the names and the charge count were all on the row, and the
  * question somebody brings to this table is "what is left of each bill, and
  * when is it chased". The reminder days come from Settings, so they move when

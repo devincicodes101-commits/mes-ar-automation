@@ -20,7 +20,7 @@ import { Card, CardHeader, Skeleton, StatusBadge, Tag } from "@/components/ui";
  * The one place the reminder wording is changed.
  *
  * Two sections, the first reminder and the final notice. What is saved here is
- * what every tenant receives: the 9am run sends it, and so does every letter
+ * what every tenant receives: the 12pm run sends it, and so does every letter
  * sent by hand from Reminder Emails. There is no per-tenant version any more.
  */
 
@@ -59,7 +59,7 @@ export function LetterWordingEditor({ canEdit }: { canEdit: boolean }) {
         />
         <div className="space-y-3 px-4 py-3.5 text-xs leading-relaxed text-ink-secondary sm:px-5">
           <p>
-            Saving here changes the letter for <b className="text-ink">every client</b>. The 9am
+            Saving here changes the letter for <b className="text-ink">every client</b>. The 12pm
             run sends this wording, and so does any reminder sent by hand from Reminder Emails.
           </p>
           <div>
@@ -153,7 +153,7 @@ function Section({
     setBusy(true);
     const r = await save(stage, { subject, body });
     setBusy(false);
-    if (r.ok) notify(`${title} saved`, "Every client gets this wording from now on, including the 9am run.");
+    if (r.ok) notify(`${title} saved`, "Every client gets this wording from now on, including the 12pm run.");
     else notify(`${title} not saved`, r.error);
   }
 

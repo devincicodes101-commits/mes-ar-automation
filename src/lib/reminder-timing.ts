@@ -69,7 +69,7 @@ export interface ReminderWindow {
   /*
    * The smallest sum worth a reminder (November): "allow min AR limit for
    * reminder alerts, e.g. $1,000, that can be set by the administrator". A
-   * letter for less is held back and said so, by the 9am run and by the
+   * letter for less is held back and said so, by the 12pm run and by the
    * screens alike. 0 is no minimum, which is how it was before.
    */
   /** In dollars. 0: every letter goes, whatever it asks for. */

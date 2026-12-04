@@ -86,7 +86,7 @@ async function authHeader(): Promise<Record<string, string>> {
  * "Send all" posted every letter in one request, and the route has sixty
  * seconds: with 242 real letters at a second or two each it would have
  * stopped partway with nothing on screen to say how far it got. So the
- * letters go in batches - the same size and pace the 9am run uses, see
+ * letters go in batches - the same size and pace the 12pm run uses, see
  * pacing.ts - each its own request, and the screen is told after each batch.
  *
  * A request that fails outright stops the rest: whatever made the server
