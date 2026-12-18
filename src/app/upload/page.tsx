@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { data, formatSgd, kpis } from "@/lib/data";
 import { suggestPeriod, type PeriodGuess } from "@/lib/suggest-period";
 import { Card, CardHeader, Skeleton, StatusBadge, Tag } from "@/components/ui";
@@ -23,9 +23,23 @@ import { useRules } from "@/lib/use-rules";
 import type { Account } from "@/lib/types";
 import { sumExact } from "@/lib/money";
 import type { ParsedContacts } from "@/lib/parser";
-import { checkUpload, worst, type Finding } from "@/lib/upload-checks";
+import { checkUpload } from "@/lib/upload-checks";
+import { refreshReportWarnings } from "@/lib/report-warnings";
+import { Findings } from "@/components/UploadFindings";
+import { DoneMark, ReadConfirmation, Spinner } from "@/components/ReadResult";
 
 type Phase = "idle" | "parsing" | "done";
+
+/** The AR report's file box, so "Choose the corrected file" can open it. */
+const AR_CHOOSER_ID = "ar-report-file";
+
+/** The shortest time "Reading" stays on screen. */
+const MIN_READING_MS = 900;
+
+/** One chosen file, told apart from another with the same name. */
+function fileKey(f: File) {
+  return `${f.name}|${f.size}|${f.lastModified}`;
+}
 
 /**
  * Upload Reports.
@@ -92,9 +106,49 @@ export default function UploadPage() {
   const [chosenByHand, setChosenByHand] = useKept<boolean>("chosenByHand", false);
   const [error, setError] = useKept<string | null>("error", null);
   const [viewing, setViewing] = useState(false);
+  /* Which files the results on screen came from, so "Read" is shown on the
+     right one and goes away when another file is chosen. */
+  const [readKeys, setReadKeys] = useKept<string[]>("readKeys", []);
+  /* Counts reads in this visit. Only a fresh read animates: coming back to the
+     page shows the result as it was left, without playing it again. */
+  const [readTick, setReadTick] = useState(0);
+  const confirmRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (readTick === 0) return;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    confirmRef.current?.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
+  }, [readTick]);
 
   const accounts = ds.accounts;
   const k = kpis(accounts);
+
+  const chosenFiles = [arFile, contactFile].filter(Boolean) as File[];
+  /* The results are in the order the files were read: report, then list. */
+  const chosenNames = readKeys.map((key) => key.split("|")[0]);
+  const allRead =
+    phase === "done" &&
+    chosenFiles.length > 0 &&
+    chosenFiles.every((f) => readKeys.includes(fileKey(f)));
+
+  /* From "Upload again": back up to the AR report box and open the chooser.
+     The click is passed on from the officer's own press, so the browser lets
+     the file window open. */
+  function chooseArAgain() {
+    const box = document.getElementById(AR_CHOOSER_ID);
+    if (!box) return;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    box.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "center" });
+    box.click();
+  }
+
+  function zoneState(f: File | null): ZoneState {
+    if (!f) return "empty";
+    if (phase === "parsing") return "reading";
+    const at = phase === "done" ? readKeys.indexOf(fileKey(f)) : -1;
+    if (at < 0) return "chosen";
+    return results[at]?.kind === "unreadable" ? "failed" : "read";
+  }
   const withEmail = accounts.filter((a) => a.hasContact).length;
 
   /**
@@ -109,15 +163,23 @@ export default function UploadPage() {
     const chosen = [arFile, contactFile].filter(Boolean) as File[];
     if (chosen.length === 0) {
       setResults([]);
+      setReadKeys([]);
       setPhase("done");
       notify("No file chosen", "Showing the sample data.");
       return;
     }
 
     try {
-      const parsed = await Promise.all(chosen.map((f) => parseWorkbook(f)));
+      /* Held on screen for at least a moment. A small file reads in a blink,
+         and a button that flickers reads as a button that did nothing. */
+      const [parsed] = await Promise.all([
+        Promise.all(chosen.map((f) => parseWorkbook(f))),
+        new Promise((done) => setTimeout(done, MIN_READING_MS)),
+      ]);
       setResults(parsed);
+      setReadKeys(chosen.map(fileKey));
       setPhase("done");
+      setReadTick((n) => n + 1);
 
       /* The month is in the file: fill it in, say how, and leave it changeable. */
       const found = suggestPeriod(parsed);
@@ -196,6 +258,9 @@ export default function UploadPage() {
           note="Finance AR Download (Detailed AR report). The Custom A/R Aging Detail export works too."
           file={arFile}
           onFile={setArFile}
+          chooserId={AR_CHOOSER_ID}
+          state={zoneState(arFile)}
+          animate={readTick > 0}
         />
 
         <DropZone
@@ -205,6 +270,8 @@ export default function UploadPage() {
           hint="Only when it changes. The last one you uploaded is kept."
           file={contactFile}
           onFile={setContactFile}
+          state={zoneState(contactFile)}
+          animate={readTick > 0}
         />
       </div>
 
@@ -254,17 +321,38 @@ export default function UploadPage() {
           type="button"
           onClick={runParse}
           disabled={phase === "parsing" || !canAct}
-          className="w-full rounded-md border border-accent bg-accent px-5 py-2.5 text-sm font-medium text-accent-ink sm:w-auto"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-accent bg-accent px-5 py-2.5 text-sm font-medium text-accent-ink sm:w-auto"
         >
-          {phase === "parsing"
-            ? "Reading"
-            : [arFile, contactFile].filter(Boolean).length === 2
-              ? "Read both files"
-              : "Read the file"}
+          {phase === "parsing" ? (
+            <>
+              <Spinner />
+              Reading...
+            </>
+          ) : allRead ? (
+            "Read again"
+          ) : chosenFiles.length === 2 ? (
+            "Read both files"
+          ) : (
+            "Read the file"
+          )}
         </button>
       </div>
 
       {phase === "parsing" ? <ParseSkeleton /> : null}
+
+      {/* Said where the eye lands after pressing Read, and scrolled to: the
+          figures below changed out of sight, so the press looked like it had
+          done nothing. Reading is not saving, and this says that too. */}
+      {phase === "done" && results.length > 0 ? (
+        <div ref={confirmRef} className="scroll-mt-4">
+          <ReadConfirmation
+            key={readTick}
+            results={results}
+            names={chosenNames}
+            animate={readTick > 0}
+          />
+        </div>
+      ) : null}
 
       {phase === "done" && results.length > 0 ? (
         <ApplyBar
@@ -288,6 +376,7 @@ export default function UploadPage() {
           period={period}
           fallback={{ accounts: k.accounts, total: k.outstanding, withEmail }}
           asOf={data.asOfSummary}
+          onChooseAgain={chooseArAgain}
         />
       ) : null}
     </div>
@@ -393,6 +482,8 @@ function ApplyBar({
       return false;
     }
     setSaved(true);
+    /* The menu count and Report Warnings now describe this upload. */
+    void refreshReportWarnings();
     return true;
   }
   const errors = results.reduce(
@@ -484,16 +575,38 @@ function ApplyBar({
    * worked and the screen never said so. Said here instead, with what changed.
    */
   if (alreadyApplied && adopted) {
+    /* The moment the report is in: said as plainly as the read was. */
     return (
-      <Card className="flex flex-wrap items-center gap-3 px-4 py-4 sm:px-5">
-        <StatusBadge kind={saveError ? "critical" : saved ? "good" : "neutral"} label={saveError ? "Not saved" : saved ? "In use" : "Saving"} />
-        <p className="min-w-0 flex-1 text-sm font-medium text-ink">
-          {saveError
-            ? <>On screen, but <b>not saved</b>: {saveError} Until it is saved, only this browser can see it.</>
-            : saved
-              ? "Saved. Everyone signed in now sees this report."
-              : "Using this report. Saving it for everyone..."}
-        </p>
+      <Card
+        className={`flex flex-wrap items-center gap-4 px-4 py-4 sm:px-5 ${
+          saveError ? "!border-crit-line" : saved ? "rise-in !border-good-line" : ""
+        }`}
+      >
+        {saveError ? (
+          <DoneMark tone="crit" animate />
+        ) : saved ? (
+          <DoneMark tone="good" size="lg" animate />
+        ) : (
+          <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center text-accent">
+            <Spinner className="h-7 w-7" />
+          </span>
+        )}
+        <div className="min-w-0 flex-1" role="status">
+          <p
+            className={`text-base font-semibold ${
+              saveError ? "text-crit-ink" : saved ? "text-good-ink" : "text-ink"
+            }`}
+          >
+            {saveError ? "Not saved" : saved ? "Report saved" : "Saving the report..."}
+          </p>
+          <p className="mt-0.5 text-sm text-ink-secondary">
+            {saveError
+              ? <>{saveError} It is on this screen, but until it is saved no one else can see it.</>
+              : saved
+                ? "Everyone signed in now sees this report."
+                : "It is on this screen. Saving it for everyone..."}
+          </p>
+        </div>
         {frozen.current ? <WhatChanged changed={frozen.current} after={built.accounts} /> : null}
       </Card>
     );
@@ -696,6 +809,9 @@ function StepDot({ n }: { n: number }) {
   );
 }
 
+/** Where one chosen file has got to. */
+type ZoneState = "empty" | "chosen" | "reading" | "read" | "failed";
+
 function DropZone({
   step,
   title,
@@ -704,6 +820,9 @@ function DropZone({
   note,
   file,
   onFile,
+  state,
+  animate,
+  chooserId,
 }: {
   step: number;
   title: string;
@@ -712,6 +831,10 @@ function DropZone({
   note?: string;
   file: File | null;
   onFile: (f: File | null) => void;
+  state: ZoneState;
+  /** Only a read made on this visit plays the tick. */
+  animate: boolean;
+  chooserId?: string;
 }) {
   const fileName = file?.name ?? null;
   const inputRef = useRef<HTMLInputElement>(null);
@@ -749,20 +872,46 @@ function DropZone({
           setOver(false);
           onFile(e.dataTransfer.files?.[0] ?? null);
         }}
-        className={`mt-3 w-full rounded-lg border-2 border-dashed px-4 py-8 text-center transition-colors ${
-          fileName
-            ? "border-accent bg-accent-wash"
-            : over
-              ? "border-accent bg-accent-wash"
-              : "border-line-base hover:border-accent hover:bg-accent-wash"
+        id={chooserId}
+        disabled={state === "reading"}
+        className={`relative mt-3 w-full overflow-hidden rounded-lg border-2 px-4 py-8 text-center transition-colors ${
+          state === "read"
+            ? "border-solid border-good-line bg-good-wash"
+            : state === "failed"
+              ? "border-solid border-crit-line bg-crit-wash"
+              : fileName || over
+                ? "border-dashed border-accent bg-accent-wash"
+                : "border-dashed border-line-base hover:border-accent hover:bg-accent-wash"
         }`}
       >
         {fileName ? (
           <>
-            <p className="break-words text-sm font-medium text-accent-text">{fileName}</p>
-            <p className="mt-1 text-[11px] text-ink-muted">
-              Click to choose a different file
+            {state === "read" || state === "failed" ? (
+              <span className="mb-2 flex justify-center">
+                <DoneMark tone={state === "read" ? "good" : "crit"} size="sm" animate={animate} />
+              </span>
+            ) : null}
+            <p
+              className={`break-words text-sm font-medium ${
+                state === "read" ? "text-good-ink" : state === "failed" ? "text-crit-ink" : "text-accent-text"
+              }`}
+            >
+              {fileName}
             </p>
+            <p className="mt-1 text-[11px] text-ink-muted">
+              {state === "reading"
+                ? "Reading the file..."
+                : state === "read"
+                  ? "Read. Click to choose a different file"
+                  : state === "failed"
+                    ? "Could not be read. Click to choose a different file"
+                    : "Click to choose a different file"}
+            </p>
+            {state === "reading" ? (
+              <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1 overflow-hidden bg-accent-wash">
+                <span className="loader-bar block h-full w-1/3 bg-accent" />
+              </span>
+            ) : null}
           </>
         ) : (
           <>
@@ -800,11 +949,13 @@ function ParseReport({
   period,
   fallback,
   asOf,
+  onChooseAgain,
 }: {
   results: ParseResult[];
   period: string;
   fallback: { accounts: number; total: number; withEmail: number };
   asOf: string;
+  onChooseAgain?: () => void;
 }) {
   const summary = results.find((r) => r.kind === "ar-summary");
   const detail = results.find((r) => r.kind === "ar-detail");
@@ -964,7 +1115,7 @@ function ParseReport({
       ) : null}
 
       {/* Faults that only exist between the two files. */}
-      <Findings findings={findings} />
+      <Findings findings={findings} onChooseAgain={onChooseAgain} />
 
       {problems.length > 0 ? (
         <div className="border-t border-line-hair">
@@ -1129,63 +1280,6 @@ function ParseSkeleton() {
 }
 
 /**
- * Faults that live between the files rather than inside one.
- *
- * Kept above the row-by-row problem list because they are the ones that change
- * what somebody should do next. A tenant row that failed to parse is a
- * curiosity; a contact list for the wrong dormitory means the reminder run
- * will reach five people out of a hundred and ninety and say nothing about it.
- */
-function Findings({ findings }: { findings: Finding[] }) {
-  if (findings.length === 0) return null;
-  const level = worst(findings);
-
-  return (
-    <div className="border-t border-line-hair">
-      <div className="flex flex-wrap items-center gap-2 bg-surface-alt px-5 py-2.5">
-        <span className="text-xs font-medium text-ink">Checks on this upload</span>
-        <StatusBadge
-          kind={
-            level === "error" ? "critical" : level === "warning" ? "warning" : "good"
-          }
-          label={
-            level === "error"
-              ? "Do not use this data"
-              : level === "warning"
-                ? "Usable, but read these first"
-                : "Nothing of concern"
-          }
-        />
-      </div>
-      <ul className="divide-y divide-line-grid">
-        {findings.map((f, i) => (
-          <li key={i} className="flex items-start gap-3 px-5 py-3">
-            <span className="shrink-0 pt-px">
-              <StatusBadge
-                kind={
-                  f.severity === "error"
-                    ? "critical"
-                    : f.severity === "warning"
-                      ? "warning"
-                      : "neutral"
-                }
-                label={f.severity === "note" ? "note" : f.severity}
-              />
-            </span>
-            <div className="min-w-0">
-              <p className="text-xs font-medium text-ink">{f.title}</p>
-              <p className="mt-0.5 text-[11px] leading-relaxed text-ink-secondary">
-                {f.detail}
-              </p>
-            </div>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-/**
  * A contact list uploaded without an AR report.
  *
  * Used to land on "Nothing usable - neither file could be read as an AR
@@ -1281,7 +1375,14 @@ function ContactsOnly({
           <b>Not saved</b>: {error}
         </p>
       ) : null}
-      {saved ? <p className="mt-2 text-xs text-ink-muted">{saved}</p> : null}
+      {saved ? (
+        <div className="rise-in mt-3 flex items-center gap-3 border-t border-line-hair pt-3" role="status">
+          <DoneMark tone="good" size="sm" animate />
+          <p className="text-xs text-ink-secondary">
+            <b className="text-good-ink">Addresses saved.</b> {saved}
+          </p>
+        </div>
+      ) : null}
     </Card>
   );
 }

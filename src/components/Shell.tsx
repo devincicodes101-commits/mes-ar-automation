@@ -11,6 +11,7 @@ import { hydrateFromServer, useDataset, useDatasetState } from "@/lib/dataset";
 import { hydrateActivity, useStore, useSync } from "@/lib/store";
 import { PageSkeleton, Skeleton } from "@/components/ui";
 import { formatMonth } from "@/lib/format";
+import { refreshReportWarnings, reuploadCount, useReportWarnings } from "@/lib/report-warnings";
 
 /**
  * Names are written for the CSD officer who uses this daily, not for the spec.
@@ -43,6 +44,18 @@ export const NAV: {
     group: "The cycle",
     when: "any day",
     note: "Bring in this month's AR report.",
+  },
+  {
+    /*
+     * 18 December 2026: MES asked for one place that says what is wrong with
+     * the report in use, starting with a line that has lost its date. Beside
+     * Upload Reports because the answer to every warning on it is to upload
+     * the report again. The menu counts what has to be fixed.
+     */
+    href: "/warnings",
+    label: "Report Warnings",
+    group: "The cycle",
+    note: "What is wrong with the AR report in use, and what to do about it.",
   },
   {
     /*
@@ -435,6 +448,9 @@ export function Shell({ children }: { children: ReactNode }) {
   const reportPending = dataset.loading && ds.source === "sample";
   const current = navFor(pathname);
   const [menuOpen, setMenuOpen] = useState(false);
+  /* Lines in the report in use that have to be fixed and uploaded again. */
+  const warnings = useReportWarnings();
+  const reupload = mayOpen("/warnings") ? reuploadCount(warnings.uploads?.[0]) : 0;
 
   // Close the drawer whenever the page changes, and remember the page.
   useEffect(() => {
@@ -484,6 +500,14 @@ export function Shell({ children }: { children: ReactNode }) {
      */
     void hydrateActivity();
   }, [ready, session]);
+
+  /* What the checks said about the report in use, for the count in the menu
+     and the line across the top. Only for those who may open Report
+     Warnings: the route refuses everybody else. */
+  const seesWarnings = ready && Boolean(session) && mayOpen("/warnings");
+  useEffect(() => {
+    if (seesWarnings) void refreshReportWarnings();
+  }, [seesWarnings]);
 
   // The login page brings its own layout, and nothing renders until the stored
   // session has been read, so a locked screen never flashes up first.
@@ -603,7 +627,19 @@ export function Shell({ children }: { children: ReactNode }) {
                           className="absolute inset-y-1 -left-[12px] w-[3px] rounded-full bg-accent"
                         />
                       ) : null}
-                      <span className="block truncate">{item.label}</span>
+                      {item.href === "/warnings" && reupload > 0 ? (
+                        <span className="flex items-center justify-between gap-2">
+                          <span className="truncate">{item.label}</span>
+                          <span
+                            className="shrink-0 rounded-full bg-crit-wash px-2 py-0.5 text-[11px] font-semibold leading-none text-crit-ink"
+                            aria-label={`${reupload} to fix`}
+                          >
+                            {reupload}
+                          </span>
+                        </span>
+                      ) : (
+                        <span className="block truncate">{item.label}</span>
+                      )}
                     </Link>
                   );
                 })}
@@ -774,6 +810,26 @@ export function Shell({ children }: { children: ReactNode }) {
             <span className="font-medium">Example figures.</span>{" "}
             The stored report has not loaded, so these are not MES&rsquo;s
             current balances.
+          </div>
+        ) : null}
+
+        {/*
+          * The report in use is missing lines that have to be fixed in the
+          * file (18 December 2026). On every screen but Report Warnings
+          * itself, because every figure on them is short by those lines until
+          * a corrected report is uploaded.
+          */}
+        {reupload > 0 && pathname !== "/warnings" ? (
+          <div
+            className="border-b border-crit-line bg-crit-wash px-4 py-3 text-sm text-crit-ink sm:px-6"
+            role="status"
+          >
+            <span className="font-semibold">Upload the AR report again.</span>{" "}
+            {reupload} charge line{reupload === 1 ? " has" : "s have"} no date, so{" "}
+            {reupload === 1 ? "it is" : "they are"} left out of every total.{" "}
+            <Link href="/warnings" className="font-medium underline underline-offset-4">
+              See Report Warnings
+            </Link>
           </div>
         ) : null}
 

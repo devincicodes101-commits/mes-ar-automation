@@ -364,6 +364,9 @@ export function isPublicRoute(pathname: string): boolean {
  */
 export const ROUTE_CAPABILITY: Record<string, Capability> = {
   "/upload": "upload-reports",
+  // Every warning on it ends in "upload the report again", so it is for the
+  // people who can. /api/warnings checks the same capability.
+  "/warnings": "upload-reports",
   "/reminders": "send-reminders",
   "/calls": "log-calls",
   "/promises": "record-promises",

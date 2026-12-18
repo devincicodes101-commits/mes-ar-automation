@@ -795,7 +795,7 @@ check("a letter written by hand starts in the saved wording",
 check("and is sent through the server, counted as that reminder for the tenant's bills",
       COMPOSER.includes("sendLetters([") && COMPOSER.includes('"final-21st" : "reminder-7th"') && COMPOSER.includes("billedOn: bills.map"), true);
 check("the By hand tab offers it",
-      read("src/app/no-email/page.tsx").includes("<HandComposer"), true);
+      read("src/components/ManualSend.tsx").includes("<HandComposer"), true);
 check("Settings shows the Email wording tab",
       read("src/app/settings/page.tsx").includes('{ key: "wording", label: "Email wording" }'), true);
 
@@ -2121,7 +2121,7 @@ check("with a tab for each",
         REM_W.includes('"Sent"') && REM_W.includes('"All clients"'), true);
 /* Send By Hand is the By hand tab since 24 October: one menu entry for the job. */
 check("the tenants with no address are on the By hand tab, and the line opens it",
-      REM_W.includes('["byhand", "Manual send", null]') && REM_W.includes('{view === "byhand" ? <NoEmailPage /> : null}') &&
+      REM_W.includes('["byhand", "Manual send", null]') && REM_W.includes('{view === "byhand" ? (\n        <ManualSend') &&
         REM_W.includes('onClick={() => setView("byhand")}'), true);
 check("and the tab picks the wording, so there is one way to choose",
       REM_W.includes('setTemplateId("reminder-7th")') &&
@@ -2161,7 +2161,7 @@ for (const href of ["/activity", "/reports", "/late-fees"]) {
 }
 /* Merged into a tab of another entry on 24 October; the address still works. */
 for (const [href, host, tab] of [
-  ["/no-email", "src/app/reminders/page.tsx", "<NoEmailPage />"],
+  ["/no-email", "src/app/reminders/page.tsx", "<ManualSend"],
   ["/promises", "src/app/calls/page.tsx", "<PromisesPage />"],
   ["/access", "src/app/users/page.tsx", "<AccessPage />"],
   ["/schedule", "src/app/activity/page.tsx", "<ScheduleView />"],
@@ -2518,8 +2518,9 @@ check("User Management edits dormitories and tasks",
 check("Upload asks the upload permission", code(path.join(APP, "upload", "page.tsx")).includes('const canAct = can("upload-reports")'), true);
 check("Late fees asks the fee permission", code(path.join(APP, "late-fees", "page.tsx")).includes('const mayRaise = can("raise-late-fees")'), true);
 check("Send By Hand offers only the letters this login may send",
-      code(path.join(APP, "no-email", "page.tsx")).includes("if (!stages.includes(l.stage)) continue;") &&
-        code(path.join(APP, "no-email", "page.tsx")).includes("stages={stages}"), true);
+      code(path.join(HERE, "..", "src", "components", "ManualSend.tsx")).includes('maySend(s === "final-notice" ? "final-21st" : "reminder-7th")') &&
+        code(path.join(HERE, "..", "src", "components", "ManualSend.tsx")).includes("stages={stages}") &&
+        code(path.join(HERE, "..", "src", "components", "HandComposer.tsx")).includes(".filter((s) => stages.includes(s))"), true);
 
 const MIG = read(path.join(HERE, "..", "supabase", "migrations", "0029_user_access.sql"));
 check("0029 adds the two columns", MIG.includes("add column if not exists dorms text[]") &&
@@ -2624,8 +2625,24 @@ check("the Reminder Emails tab says Manual send",
       code(path.join(APP, "reminders", "page.tsx")).includes('["byhand", "Manual send", null]'), true);
 check("no tab or button still says By hand",
       /"By hand"|>\s*Send theirs by hand|"Sent by hand"|"I have sent this by hand"/.test(
-        code(path.join(APP, "reminders", "page.tsx")) + code(path.join(APP, "no-email", "page.tsx")),
+        code(path.join(APP, "reminders", "page.tsx")) + code(path.join(HERE, "..", "src", "components", "ManualSend.tsx")),
       ), false);
+/* 19 December: a client with no address is a row that opens their letter; it
+   moves to Sent, where Manual send is a filter of its own. */
+section("Manual send lists every client with no address");
+const MS = code(path.join(HERE, "..", "src", "components", "ManualSend.tsx"));
+const REM_MS = code(path.join(APP, "reminders", "page.tsx"));
+check("every client without an address is listed, not only those due today",
+      MS.includes('show === "todo" ? toSend : missing') && !MS.includes("lettersToWrite("), true);
+check("a row opens the letter for that client",
+      MS.includes("onClick={() => setOpen(a)}") && MS.includes("<ComposeForm") && MS.includes("noAddress"), true);
+check("a client leaves the list once sent, decided by manualSendState",
+      MS.includes("manualSendState(") && MS.includes(".filter((a) => !states.get(a.id)?.done)"), true);
+check("Sent has a Manual send filter",
+      REM_MS.includes('["manual", "Manual send", sentManual.length]') && REM_MS.includes("sentFound.filter(isManualSend)"), true);
+check("the list's link opens Sent on that filter",
+      REM_MS.includes('setSentKind("manual")'), true);
+
 check("letters stored as (by hand) still read as manual send",
       code(path.join(LIB, "format.ts")).includes('.replace(/ \\(by hand\\)$/, " (manual send)")'), true);
 

@@ -244,6 +244,87 @@ body {
   }
 }
 
+/*
+ * A file read, or a report saved: the card rises in, a disc pops, the tick
+ * draws itself and a ring spreads out once. Reading took a few hundred
+ * milliseconds and changed the page below the fold, so pressing "Read the
+ * file" looked like nothing had happened.
+ */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.rise-in {
+  animation: rise-in 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes mark-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.mark-pop {
+  animation: mark-pop 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) 0.1s both;
+}
+
+@keyframes mark-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.mark-draw {
+  stroke-dasharray: 30;
+  stroke-dashoffset: 30;
+  animation: mark-draw 0.4s ease-out 0.4s forwards;
+}
+
+@keyframes mark-ring {
+  from {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+
+.mark-ring {
+  opacity: 0;
+  animation: mark-ring 0.9s ease-out 0.5s forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rise-in,
+  .mark-pop {
+    animation: none;
+  }
+  .mark-draw {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .mark-ring {
+    display: none;
+  }
+}
+
 /* Focus ring in MES blue. */
 :where(button, a, input, select, textarea, [tabindex]):focus-visible {
   outline: 2px solid var(--accent);

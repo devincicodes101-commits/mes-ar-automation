@@ -58,6 +58,7 @@ import { billingMonthsOf, deliveredOnly } from "../src/lib/store.ts";
 import { letterDelivery, runNeedsAttention } from "../src/lib/schedule.ts";
 import { callListOn, calledThisRound } from "../src/lib/call-list.ts";
 import { letterCovers, letterPosition, sentReminders } from "../src/lib/reminder-timing.ts";
+import { isManualSend, manualSendState } from "../src/lib/manual-send.ts";
 import { DEFAULT_PACING, pacingFromEnv, sendPaced } from "../src/lib/mail/pacing.ts";
 import { invoicesForAccount } from "../src/lib/data.ts";
 import { chasedToTheEnd } from "../src/lib/chased.ts";
@@ -2515,6 +2516,60 @@ check("no billing dates recorded: no month",
       billingMonthsOf({ billedOn: undefined }).length, 0);
 check("an unreadable date is left out rather than guessed",
       billingMonthsOf({ billedOn: ["15/10/2026", "2026-11-03"] }).join(","), "2026-11");
+
+section("Manual send: who is still to be written to");
+
+{
+  /* 23 and 37 days, as MES run it. Bill of 1 Nov: first due 24 Nov, final 8 Dec. */
+  const W = { first: 23, final: 37 };
+  const bill = (billedOn: string) => ({ billedOn, dueBy: null, amount: 100, invoices: [] });
+  const sentLetter = (stage: "first-reminder" | "final-notice", sentAt: string, billedOn: string[]) =>
+    ({ tenantId: "t", stage, sentAt, billedOn });
+  const P = "2026-12-01";
+
+  const fresh = manualSendState([bill("2026-11-01")], [], "2026-11-10", W, P);
+  check("a bill too young for a reminder is still listed, as not due yet",
+        `${fresh.done}/${fresh.due}/${fresh.stage}/${fresh.dueOn}`, "false/false/first-reminder/2026-11-24");
+
+  const ready = manualSendState([bill("2026-11-01")], [], "2026-11-24", W, P);
+  check("on its day the first reminder is due", `${ready.done}/${ready.due}/${ready.stage}`, "false/true/first-reminder");
+
+  const firstSent = [sentLetter("first-reminder", "2026-11-25T04:00:00Z", ["2026-11-01"])];
+  check("sent the first reminder: the client leaves the list",
+        manualSendState([bill("2026-11-01")], firstSent, "2026-11-30", W, P).done, true);
+
+  const backForFinal = manualSendState([bill("2026-11-01")], firstSent, "2026-12-08", W, P);
+  check("and comes back on the final notice's day, for the final notice",
+        `${backForFinal.done}/${backForFinal.due}/${backForFinal.stage}`, "false/true/final-notice");
+  check("and stays until it is sent, rather than for that one day only",
+        manualSendState([bill("2026-11-01")], firstSent, "2026-12-15", W, P).stage, "final-notice");
+
+  const finalSent = [...firstSent, sentLetter("final-notice", "2026-12-09T04:00:00Z", ["2026-11-01"])];
+  check("sent the final notice too: done with that bill",
+        manualSendState([bill("2026-11-01")], finalSent, "2026-12-20", W, P).done, true);
+
+  check("a new bill brings the client back",
+        manualSendState([bill("2026-11-01"), bill("2026-12-01")], finalSent, "2026-12-20", W, P).done, false);
+
+  const old = manualSendState([bill("2026-10-01")], [], "2026-12-19", W, P);
+  check("a bill never written about and past the final notice's day asks for the final notice",
+        `${old.due}/${old.stage}`, "true/final-notice");
+  check("but a first reminder sent for it then is the officer's choice, not undone next morning",
+        manualSendState([bill("2026-10-01")], [sentLetter("first-reminder", "2026-12-19T04:00:00Z", ["2026-10-01"])], "2026-12-20", W, P).done,
+        true);
+
+  check("a letter about another bill does not count for this one",
+        manualSendState([bill("2026-11-01")], [sentLetter("first-reminder", "2026-11-25T04:00:00Z", ["2026-10-01"])], "2026-11-30", W, P).done,
+        false);
+
+  check("no dated bills: done once a reminder has gone this billing month",
+        `${manualSendState([], [], "2026-12-19", W, P).done}/${manualSendState([], [sentLetter("first-reminder", "2026-12-05T04:00:00Z", [])], "2026-12-19", W, P).done}`,
+        "false/true");
+
+  check("Manual send is told apart by the name the letter was stored under",
+        `${isManualSend({ templateName: "First reminder (by hand)" })}/${isManualSend({ templateName: "First reminder" })}`,
+        "true/false");
+}
 
 console.log(failures === 0 ? "\nALL CHECKS PASS\n" : `\n${failures} FAILED\n`);
 process.exit(failures === 0 ? 0 : 1);

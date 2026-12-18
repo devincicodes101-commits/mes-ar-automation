@@ -1,5 +1,5 @@
 import type { ParseResult, ParsedContacts } from "./parser.ts";
-import type { ParsedAgingDetail } from "./aging-detail.ts";
+import type { HeldLine, ParsedAgingDetail } from "./aging-detail.ts";
 import type { Dataset } from "./dataset.ts";
 
 /**
@@ -28,7 +28,28 @@ export interface Finding {
   title: string;
   /** What it means and what to do about it. */
   detail: string;
+  /**
+   * The file itself has to be fixed and uploaded again (18 December 2026).
+   *
+   * Said apart from severity on purpose. Severity is what the 12pm run reads,
+   * and an "error" stops every letter and fee for every client until somebody
+   * overrules it. A line held out for a missing date is not that: the rest of
+   * the report is right and is used. But it is not a shrug either - money is
+   * missing from the totals until the file is fixed - so Report Warnings and
+   * the upload screen put it first, in red, and the menu counts it.
+   */
+  reupload?: boolean;
+  /** The lines it is about, where there are some. At most LINES_KEPT. */
+  lines?: HeldLine[];
+  /** How many lines there were, when more than LINES_KEPT. */
+  lineCount?: number;
 }
+
+/** Stored with the upload, so a damaged file cannot make the row enormous. */
+export const LINES_KEPT = 200;
+
+const sgd = (n: number) =>
+  n.toLocaleString("en-SG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const pct = (n: number, of: number) => (of === 0 ? 0 : Math.round((n / of) * 100));
 
@@ -106,6 +127,42 @@ export function checkUpload(
     });
   }
 
+  /*
+   * Lines with no date, first because it is the one that asks for the file
+   * again. See HeldLine. Not an error: the rest of the report is right and the
+   * run may act on it. It is a re-upload, which every screen that lists
+   * findings puts ahead of the rest.
+   */
+  const held = aging?.held ?? [];
+  if (held.length > 0) {
+    const clients = Array.from(new Set(held.map((h) => `${h.customerCode} ${h.companyName}`)));
+    const owed = held.reduce((n, h) => n + h.amount, 0);
+    const noBilling = held.filter((h) => h.missing.includes("Date")).length;
+    const noDue = held.filter((h) => h.missing.includes("Due Date")).length;
+    const lines = (n: number) => `${n} line${n === 1 ? "" : "s"}`;
+    const which = [
+      noBilling > 0 ? `the billing date (Date column) on ${lines(noBilling)}` : null,
+      noDue > 0 ? `the Due Date on ${lines(noDue)}` : null,
+    ]
+      .filter(Boolean)
+      .join(", and ");
+    out.push({
+      severity: "warning",
+      reupload: true,
+      title:
+        `${held.length} charge line${held.length === 1 ? " has" : "s have"} no date. ` +
+        "Upload the AR report again",
+      detail:
+        `Left out of every total, so SGD ${sgd(owed)} owed by ` +
+        (clients.length <= 3 ? clients.join(", ") : `${clients.length} clients`) +
+        ` is not counted, chased or charged a late fee. Missing: ${which}. ` +
+        "Every other line is used as usual. Put the date back in NetSuite, " +
+        "export the report again and upload it.",
+      lines: held.slice(0, LINES_KEPT),
+      ...(held.length > LINES_KEPT ? { lineCount: held.length } : {}),
+    });
+  }
+
   if (aging) {
     const total = aging.accounts.reduce((n, a) => n + a.total, 0);
     /*
@@ -121,7 +178,11 @@ export function checkUpload(
      * arithmetic.
      */
     const theirs = aging.subtotals.reduce((n, s) => n + Math.round(s.total * 100) / 100, 0);
-    if (aging.subtotals.length > 0 && Math.abs(total - theirs) > 0.02) {
+    /* MES's subtotals still count the lines held out for a missing date. They
+       are named in the finding above, so they are added back here: this check
+       is for money mis-read, and those lines were read correctly. */
+    const heldOut = held.reduce((n, h) => n + Math.round(h.amount * 100) / 100, 0);
+    if (aging.subtotals.length > 0 && Math.abs(total + heldOut - theirs) > 0.02) {
       out.push({
         severity: "error",
         title: "Our total does not match MES's own subtotals",
@@ -148,9 +209,14 @@ export function checkUpload(
      * is added is a warning, because replacing a month of figures with an
      * empty one is worth stopping to look at even when it is correct.
      */
-    const readerRefusedIt = aging.problems.some((p) => p.severity === "error");
+    const heldRows = new Set(held.map((h) => `${h.sheet}|${h.row}`));
+    const readerRefusedIt = aging.problems.some(
+      (p) => p.severity === "error" && !(p.row !== null && heldRows.has(`${p.sheet}|${p.row}`)),
+    );
 
-    if (aging.accounts.length === 0) {
+    /* Every line held for a date is not "nobody owes anything": the
+       re-upload above already says what is wrong. */
+    if (aging.accounts.length === 0 && held.length === 0) {
       /*
        * Still said, either way. Deferring quietly would leave worst() with
        * nothing to report on a file the reader had already rejected, and a
@@ -274,6 +340,11 @@ export function checkUpload(
   }
 
   return out;
+}
+
+/** Whether the file has to be fixed and uploaded again. See Finding.reupload. */
+export function needsReupload(findings: readonly { reupload?: boolean }[]): boolean {
+  return findings.some((f) => f.reupload === true);
 }
 
 /** The worst severity present, for a badge at the top of the panel. */

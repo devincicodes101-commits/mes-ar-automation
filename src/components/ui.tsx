@@ -237,6 +237,25 @@ export function StatusBadge({
   );
 }
 
+/**
+ * The one status that is not quiet. A soft pill read as a note beside the
+ * figures, and MES missed it: a report that has to be uploaded again is an
+ * instruction, so it is solid red with white type and a warning sign.
+ */
+export function UploadAgainBadge({ label = "Upload again" }: { label?: string }) {
+  return (
+    <span
+      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-bold uppercase leading-none tracking-wide text-white"
+      style={{ background: "var(--status-critical)" }}
+    >
+      <svg aria-hidden="true" viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="currentColor">
+        <path d="M12 2.5 1.5 21h21L12 2.5Zm-1 7h2v6h-2v-6Zm0 8h2v2h-2v-2Z" />
+      </svg>
+      {label}
+    </span>
+  );
+}
+
 /** A plain label for facts about a row (a code, a type, a count). Square-ish,
     so it never reads as a status. */
 export function Tag({ children }: { children: ReactNode }) {

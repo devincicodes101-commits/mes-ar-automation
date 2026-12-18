@@ -28,7 +28,8 @@ import {
 } from "@/lib/reminder-timing";
 import { LetterView } from "@/components/LetterView";
 import { usePageTab } from "@/components/PageTabs";
-import NoEmailPage from "@/app/no-email/page";
+import { ManualSend } from "@/components/ManualSend";
+import { isManualSend } from "@/lib/manual-send";
 import {
   DEADLINE_DAYS,
   LETTER_DATE_FORMAT,
@@ -310,7 +311,7 @@ export default function RemindersPage() {
 
   /* Which wording the Sent list shows. "all" keeps every letter, including
      the ones that are neither reminder, such as a promise confirmation. */
-  const [sentKind, setSentKind] = useState<"all" | "first" | "final">("all");
+  const [sentKind, setSentKind] = useState<"all" | "first" | "final" | "manual">("all");
   /* Which billing month the Sent list shows (30 November: MES want each
      letter filed under the billing month it chased, not the day it went).
      "all", a month as YYYY-MM, or "none" for letters with no billing date. */
@@ -331,8 +332,16 @@ export default function RemindersPage() {
   const sentFound = sentMatching.filter(inSentMonth);
   const sentFirst = sentFound.filter((e) => e.templateId === "reminder-7th");
   const sentFinal = sentFound.filter((e) => e.templateId === "final-21st");
+  /* Sent from the Manual send tab, or marked there as sent from Outlook. */
+  const sentManual = sentFound.filter(isManualSend);
   const sentShown =
-    sentKind === "first" ? sentFirst : sentKind === "final" ? sentFinal : sentFound;
+    sentKind === "first"
+      ? sentFirst
+      : sentKind === "final"
+        ? sentFinal
+        : sentKind === "manual"
+          ? sentManual
+          : sentFound;
 
   /* A page at a time: a month's first reminders run to a few hundred. */
   const listKey = `${view}|${find}|${sentKind}|${sentMonth}`;
@@ -408,7 +417,14 @@ export default function RemindersPage() {
         ) : null}
       </Card>
 
-      {view === "byhand" ? <NoEmailPage /> : null}
+      {view === "byhand" ? (
+        <ManualSend
+          onShowSent={() => {
+            setView("sent");
+            setSentKind("manual");
+          }}
+        />
+      ) : null}
 
       {/* The tenants due a letter with no address to send it to. Their list
           is on the Manual send tab; one line here rather than the same list twice. */}
@@ -564,6 +580,7 @@ export default function RemindersPage() {
                     ["all", "All", sentFound.length],
                     ["first", "First reminder", sentFirst.length],
                     ["final", "Final notice", sentFinal.length],
+                    ["manual", "Manual send", sentManual.length],
                   ] as const
                 ).map(([key, label, count]) => (
                   <button
@@ -591,7 +608,9 @@ export default function RemindersPage() {
                   ? "No first reminders sent"
                   : sentKind === "final"
                     ? "No final notices sent"
-                    : "Nothing sent yet") +
+                    : sentKind === "manual"
+                      ? "Nothing sent manually"
+                      : "Nothing sent yet") +
                 (sentMonth === "all"
                   ? ""
                   : sentMonth === "none"

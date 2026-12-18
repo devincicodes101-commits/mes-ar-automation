@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 import * as XLSX from "xlsx";
 import { parseAgingDetail } from "../src/lib/aging-detail.ts";
 import { parseContacts } from "../src/lib/parser.ts";
-import { checkUpload, worst, type Finding } from "../src/lib/upload-checks.ts";
+import { checkUpload, needsReupload, worst, type Finding } from "../src/lib/upload-checks.ts";
 import { datasetFromResults } from "../src/lib/dataset.ts";
 import type { ParseResult } from "../src/lib/parser.ts";
 
@@ -166,6 +166,95 @@ const unreadable = checkUpload(
   null,
 );
 check("an unreadable file is reported", has(unreadable, "could not be read at all"), true);
+
+/* ===================================================== a line with no date */
+
+/*
+ * MES, 18 December 2026: one client, six lines, the Due Date deleted from the
+ * last. It was counted - 7,740.34 - and nothing said a date had gone. Built
+ * here rather than read from their file so the case does not depend on a
+ * download folder.
+ */
+section("A charge line with its date deleted");
+
+function oneClient(edit: (rows: unknown[][]) => void): XLSX.WorkBook {
+  const H = ["Customer", "Transaction Type", "Company Name", "End User: Industry Type",
+    "Industry Type: Name", "Date", "Description", "Document Number", "Linked Contract",
+    "Contract Item Start Date", "Contract: Contract End Date", "Due Date", "Age",
+    "Open Balance", "Primary Sales Rep"];
+  const line = (desc: string, amt: number) =>
+    ["", "Invoice", "SATHIKA CONSTRUCTION & ENGINEERING PTE. LTD.", "Services", "Services",
+      46310, desc, "JPD1-786/004041", "JPD/3935/2025-JC", 46023, 46446, 46374, -80, amt, "1688 Jamie Tan"];
+  const rows: unknown[][] = [
+    ["Mini Environment Service Pte Ltd"],
+    ["Consol : Mini Environment Service Pte Ltd : MES & JPD Housing Pte Ltd"],
+    ["Custom A/R Aging Detail - With Description - AR"],
+    ["As of 4 November 2026"],
+    [], [],
+    H,
+    ["DORM-1089 SATHIKA CONSTRUCTION & ENGINEERING PTE. LTD."],
+    line("Other Charges", 281.6),
+    line("Occupancy Fee Charges", 4224),
+    line("Furniture & Fittings Charges", 563.2),
+    line("VAT", 290.34),
+    line("CREAM Services Charges", 410),
+    line("Service & Conservancy Charges", 1971.2),
+    ["Total - DORM-1089 SATHIKA CONSTRUCTION & ENGINEERING PTE. LTD.", "", "", "", "", "", "", "",
+      "", "", "", "", "", 7740.34, ""],
+  ];
+  edit(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), "Custom A_R Aging Detail - With");
+  return wb;
+}
+
+const intact = parseAgingDetail(oneClient(() => {}));
+check("with every date in place, all six lines count", intact.invoices.length, 6);
+check("and the total is MES's own", intact.accounts[0]?.total, 7740.34);
+check("and nothing is held", intact.held.length, 0);
+
+const noDue = parseAgingDetail(oneClient((rows) => { rows[13]![11] = " "; }));
+check("a line with no Due Date is left out", noDue.invoices.length, 5);
+check("so the total drops by its 1,971.20", noDue.accounts[0]?.total, 5769.14);
+check("and MES's own total is not reported as disagreeing: the held line explains it",
+      noDue.problems.some((p) => /own totals? say/.test(p.message)), false);
+check("it is held, by row", noDue.held[0]?.row, 14);
+check("and says which date is missing", noDue.held[0]?.missing.join(","), "Due Date");
+check("and the row is listed as one that could not be used",
+  noDue.problems.some((p) => p.row === 14 && p.severity === "error" && /left out of every total/.test(p.message)), true);
+
+const noDueChecks = checkUpload([noDue], null);
+const again = noDueChecks.find((f) => f.reupload);
+check("the checks ask for the report again", needsReupload(noDueChecks), true);
+check("first in the list", noDueChecks[0]?.reupload, true);
+check("naming the amount left out", Boolean(again?.detail.includes("SGD 1,971.20")), true);
+check("and the client", Boolean(again?.detail.includes("DORM-1089")), true);
+check("with the line attached for Report Warnings", again?.lines?.length, 1);
+check("but it is not an error: the rest is used and the run may act",
+  worst(noDueChecks) === "error", false);
+check("MES's subtotal still counts the line, and that is not called a mis-read",
+  has(noDueChecks, "does not match MES's own subtotals"), false);
+
+const noBilled = parseAgingDetail(oneClient((rows) => { rows[9]![5] = ""; }));
+check("a line with no billing date is left out too", noBilled.accounts[0]?.total, 7740.34 - 4224);
+check("and says it is the Date column", noBilled.held[0]?.missing.join(","), "Date");
+check("its finding says billing date",
+  has(checkUpload([noBilled], null), "billing date (Date column)"), true);
+
+const garbled = parseAgingDetail(oneClient((rows) => { rows[13]![11] = "TBC"; }));
+check("a date that cannot be read is treated as missing", garbled.held.length, 1);
+check("and the text is quoted back",
+  garbled.problems.some((p) => p.message.includes('"TBC"')), true);
+
+const allGone = parseAgingDetail(oneClient((rows) => { for (let r = 8; r <= 13; r += 1) rows[r]![11] = ""; }));
+const allGoneChecks = checkUpload([allGone], null);
+check("every line held: no client is left", allGone.accounts.length, 0);
+check("and that is not called a month where nobody owes anything",
+  has(allGoneChecks, "Nobody owes anything"), false);
+check("it still asks for the report again", needsReupload(allGoneChecks), true);
+
+check("MES's real export holds nothing back", ar.held.length, 0);
+check("and raises no re-upload", needsReupload(both), false);
 
 /* ============================================================ hygiene */
 

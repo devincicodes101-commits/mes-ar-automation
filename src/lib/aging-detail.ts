@@ -45,6 +45,36 @@ export interface DetailInvoice extends Omit<Invoice, "id"> {
   customerCode: string;
 }
 
+/**
+ * A charge line left out because a date it must carry is missing.
+ *
+ * MES, 18 December 2026: they blanked one line's Due Date to see what the
+ * system would do, and it counted the line anyway - 7,740.34 owed, the same
+ * as before the edit, with nothing on screen to say a date had gone. A line
+ * with no billing date cannot be placed in the chase, and one with no due date
+ * cannot be judged late, so neither can honestly sit in a total that letters
+ * and late fees are built from.
+ *
+ * So it is held out of every figure, and named, so somebody fixes the date and
+ * uploads the report again. Every real export MES have sent - some sixteen
+ * thousand lines across eight files, credit notes included - dates every
+ * line, so this only ever catches a damaged or hand-edited file.
+ */
+export interface HeldLine {
+  sheet: string;
+  /** The spreadsheet row, counted from 1 as Excel shows it. */
+  row: number;
+  customerCode: string;
+  companyName: string;
+  property: PropertyCode;
+  transactionType: string;
+  documentNumber: string;
+  description: string;
+  amount: number;
+  /** The columns that were blank or could not be read as a date. */
+  missing: ("Date" | "Due Date")[];
+}
+
 export interface ParsedAgingDetail {
   kind: "ar-aging-detail";
   /** From "As of 17 August 2026" in column A. The pivot for everything. */
@@ -56,6 +86,8 @@ export interface ParsedAgingDetail {
   accounts: Account[];
   /** MES's own "Total - DORM-x" lines, kept so ours can be checked against them. */
   subtotals: { customerCode: string; companyName: string; total: number }[];
+  /** Lines left out of every figure because a date is missing. See HeldLine. */
+  held: HeldLine[];
   problems: ParseProblem[];
 }
 
@@ -505,6 +537,7 @@ export function parseAgingDetail(wb: XLSX.WorkBook): ParsedAgingDetail {
   const problems: ParseProblem[] = [];
   const invoices: DetailInvoice[] = [];
   const subtotals: ParsedAgingDetail["subtotals"] = [];
+  const held: HeldLine[] = [];
 
   let asOf: string | null = null;
   let entity: string | null = null;
@@ -582,6 +615,7 @@ export function parseAgingDetail(wb: XLSX.WorkBook): ParsedAgingDetail {
       invoices: [],
       accounts: [],
       subtotals: [],
+      held: [],
       problems: [
         {
           sheet: clean(sheetName),
@@ -685,6 +719,7 @@ export function parseAgingDetail(wb: XLSX.WorkBook): ParsedAgingDetail {
       invoices: [],
       accounts: [],
       subtotals: [],
+      held: [],
       problems: absent.map((k) => ({
         sheet: clean(sheetName),
         row: headerAt + 1,
@@ -938,11 +973,53 @@ export function parseAgingDetail(wb: XLSX.WorkBook): ParsedAgingDetail {
       nameConflicts.set(current.code, seen);
     }
 
+    /*
+     * A line with no billing date or no due date is held out of every figure.
+     * See HeldLine. Both columns are essential, so they are always present by
+     * here: what is being caught is one blank or unreadable cell.
+     */
+    const billedIso = excelDate(row[COL.date]);
+    const missing: HeldLine["missing"] = [];
+    if (!billedIso) missing.push("Date");
+    if (!dueIso) missing.push("Due Date");
+    if (missing.length > 0) {
+      const unreadable = missing
+        .map((m) => ({ m, raw: clean(row[m === "Date" ? COL.date : COL.dueDate]) }))
+        .filter((x) => x.raw !== "");
+      held.push({
+        sheet: clean(sheetName),
+        row: i + 1,
+        customerCode: current.code,
+        companyName: blockNames.get(current.code) ?? lineName,
+        property: propertyFromDocument(documentNumber, fallbackProperty),
+        transactionType: txType,
+        documentNumber,
+        description: description.slice(0, 200),
+        amount: balance,
+        missing,
+      });
+      problems.push({
+        sheet: clean(sheetName),
+        row: i + 1,
+        severity: "error",
+        message:
+          `${current.name}: ${documentNumber || "a charge"}` +
+          `${description ? ` (${description.slice(0, 60)})` : ""} has no ` +
+          `${missing.join(" and no ")}` +
+          (unreadable.length > 0
+            ? `, or one that cannot be read as a date ("${unreadable[0]!.raw.slice(0, 30)}")`
+            : "") +
+          `. Its ${balance.toFixed(2)} is left out of every total. Fix the date ` +
+          "and upload the AR report again.",
+      });
+      continue;
+    }
+
     invoices.push({
       customerCode: current.code,
       companyName: lineName,
       transactionType: txType,
-      date: excelDate(row[COL.date]),
+      date: billedIso,
       dueDate: dueIso,
       description: description.slice(0, 400),
       documentNumber,
@@ -1221,8 +1298,17 @@ export function parseAgingDetail(wb: XLSX.WorkBook): ParsedAgingDetail {
     theirsByCode.set(s.customerCode, at);
   }
 
+  /*
+   * Lines held out for a missing date are still in MES's total. Each already
+   * has its own error saying so, so the difference they make is not reported
+   * a second time as the two totals disagreeing.
+   */
+  const heldByCode = new Map<string, number>();
+  for (const h of held) heldByCode.set(h.customerCode, round2((heldByCode.get(h.customerCode) ?? 0) + h.amount));
+
   for (const [code, theirs] of Array.from(theirsByCode)) {
-    const ours = oursByCode.get(code);
+    const heldOut = heldByCode.get(code) ?? 0;
+    const ours = oursByCode.get(code) ?? (heldOut !== 0 ? 0 : undefined);
     if (ours === undefined) {
       problems.push({
         sheet: clean(sheetName),
@@ -1232,13 +1318,15 @@ export function parseAgingDetail(wb: XLSX.WorkBook): ParsedAgingDetail {
       });
       continue;
     }
-    if (Math.abs(ours - theirs.total) > 0.02) {
+    if (Math.abs(ours + heldOut - theirs.total) > 0.02) {
       problems.push({
         sheet: clean(sheetName),
         row: null,
         severity: "warning",
         message:
-          `${theirs.name}: the lines add to ${ours.toFixed(2)} but MES's ` +
+          `${theirs.name}: the lines add to ${ours.toFixed(2)}` +
+          (heldOut !== 0 ? ` (${heldOut.toFixed(2)} more with no date)` : "") +
+          ` but MES's ` +
           `own total${theirs.lines > 1 ? "s say" : " says"} ${theirs.total.toFixed(2)}.`,
       });
     }
@@ -1309,6 +1397,7 @@ export function parseAgingDetail(wb: XLSX.WorkBook): ParsedAgingDetail {
     invoices,
     accounts,
     subtotals,
+    held,
     problems,
   };
 }
